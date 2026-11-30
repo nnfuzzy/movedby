@@ -71,6 +71,28 @@ ex = explain(judge, case, P("against"), Orders(pairs=10), ledger=Path("real.json
 
 A `Function` judge is not a pinned model: its code can change while its name stays. So each new `Function` is asked afresh. Give it a `version` and its answers are reused from the ledger like a pinned model's.
 
+## Keys
+
+A judge needs its provider's key only when it sends a request. The first run above, a quote (no `pay`) and the tutorial need none.
+
+| judge | variable | the key comes from |
+|---|---|---|
+| `TypeSafe()` (Jev) | `TYPESAFE_API_KEY` | TypeSafe |
+| `Kairos()` | `KAIROS_API_KEY` | Minara, the gateway that serves DMind's Kairos |
+| `Decisions()` | `OPENAI_API_KEY` | OpenAI |
+
+Set only the ones for the judges you ask. movedby reads the process environment and never opens a `.env` file, so a key kept in a file has to be loaded first. `.env.example` lists the three names:
+
+```bash
+cp .env.example .env                                  # fill in the keys you have; git ignores .env
+set -a; . ./.env; set +a                              # this shell now has them
+uv run --env-file .env movedby run case.json --pay    # or hand the file to one command
+```
+
+In code a key can be passed instead, `TypeSafe(api_key=...)`; it is left out of the judge's `repr`. A key is sent to its provider as a bearer header and nowhere else: a ledger row holds the answers under a hash of the request, never a key.
+
+Without a key a paid run sends nothing and comes back as `Err(NoAccess('TYPESAFE_API_KEY is not set'))`; no ledger row is written.
+
 ## The reading
 
 Every explanation carries its floors and one reading.

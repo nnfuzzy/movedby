@@ -14,6 +14,10 @@ The first version: Jev and OpenAI Decisions, four estimators, the floors, the pl
 - `casefile`, `cli`, `report`: case files, `movedby plan | run | control`, text and JSON.
 - `plot` (extra `plot`): the values against the line with leave-one-out as a ring, and the waterfall.
 
+### Before the tag, 2026-11-30
+
+- **Keys.** The README says which variable each judge reads, that movedby reads the process environment and never a `.env` file, how to load one, and what a run without a key returns. `.env.example` lists the three names; git ignores `.env`.
+
 ### Prepared for release, 2026-11-29
 
 - **Kairos.** `Kairos()` asks DMind's model behind the Minara gateway on Jev's endpoint: asked as `DMIND/Kairos`, answering as `kairos`, and that pair is the pin. No price is known, so it runs under a call cap. Named `kairos` in case files and `movedby control`. The answer-reading code is shared with Jev.
