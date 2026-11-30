@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased, 2026-11-26)
+## 0.1.0 (2026-11-30)
 
 The first version: Jev and OpenAI Decisions, four estimators, the floors, the planted controls, the ledger, the quote, the command line, two charts and the NVIDIA tutorial.
 
