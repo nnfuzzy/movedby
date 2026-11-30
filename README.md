@@ -1,0 +1,179 @@
+# movedby
+
+**What moved the decision.** SHAP- and LIME-style attribution for typed decision models: Jev (TypeSafe), Kairos (DMind), OpenAI's Decisions API, or any Python function that answers with a probability.
+
+```bash
+pip install movedby            # or: uv add movedby
+pip install "movedby[plot]"    # with the two charts
+```
+
+Python 3.12 or newer. Two dependencies: httpx and numpy.
+
+A decision model reads one state and answers typed questions (yes/no, choice, score) with probabilities and no reason. movedby asks it again with facts taken out and reduces the answers to attributions, as SHAP does for a tabular model. A paid, remote, noisy judge needs more than that, and movedby adds it:
+- a noise line and an order floor, so nothing is named below what chance or reordering does;
+- a quote before anything is paid, and a ledger that never pays twice;
+- planted cases with known answers, to check the method before trusting a reading.
+
+| SHAP / LIME | movedby |
+|---|---|
+| features | **facts**: the parts of the state you declare as players (a headline, a field) |
+| masker / background | **a removal rule per fact**: `Delete` a list item, or `Replace` a field with a neutral value |
+| the output explained | **a target**: `P`, `Choice`, `Expected` (a score's mean level), `Gap` (distance to a reference), `Loss` (against an outcome), `Policy` |
+| exact / permutation SHAP | `Exact` (every coalition, up to 10 facts), `Orders` (sampled orders of arrival, each walked both ways), `LeaveOneOut`, `Stories` |
+| efficiency axiom | values add up to `v(all) − v(∅)`; both ends are in every plan |
+| (not needed: the model is local, free and deterministic) | repeats and shuffles of the full state, a quote, a ledger keyed by the bytes sent, planted controls |
+
+### Where it sits
+
+Libraries such as llmSHAP attribute the text a chat model generates to parts of its prompt, and have to score how alike two generated texts are. A decision model states a probability, so movedby attributes that number directly, in probability points. What it adds is what a paid, remote judge makes necessary: floors that say when a value is noise or an effect of order, planted cases with known answers, and a quote and a ledger so that a reading is priced before it is paid and never paid twice.
+
+## A first run, without a key
+
+```python
+from pathlib import Path
+
+from movedby import Case, Delete, Exact, Fact, Function, NoulAnswer, P, explain
+from movedby.report import text
+
+heads = ["Yields rise", "Fed holds", "Bonds slide", "Tech rallies"]
+case = Case({"headlines": heads},
+            tuple(Fact(f"h{i}", ("headlines", i), Delete()) for i in range(len(heads))),
+            {"against": {"type": "noul", "instructions": "Does at least one headline push the trade the other way?"}})
+
+def judge(state, questions):  # "at least one": the strongest headline counts
+    weight = {"Yields rise": 0.35, "Fed holds": -0.05, "Bonds slide": 0.25, "Tech rallies": 0.0}
+    return {"against": NoulAnswer(0.1 + max((weight[h] for h in state["headlines"]), default=0.0))}
+
+ex = explain(Function(judge), case, P("against"), Exact(), ledger=Path("first.jsonl"), line=0.05,
+             pay=True, monotone=True).value
+print(text(ex, case))
+```
+
+"Bonds slide" carries 0.13 by Shapley value and 0.00 by leave-one-out: "Yields rise" covers for it. That is the blind spot of a one-at-a-time probe, and the first thing movedby is for.
+
+`explain` returns `Ok(...)` or `Err(...)`; `.value` above is short for a `match` on the two.
+
+## On a real judge
+
+```python
+from movedby import Orders, TypeSafe      # Jev, pinned to jev-1.14.0; TYPESAFE_API_KEY in the environment
+
+judge = TypeSafe()
+quote = explain(judge, case, P("against"), Orders(pairs=10), ledger=Path("real.jsonl"), line=0.05).value
+print(quote)                              # calls, cached calls, the upper cost; nothing was called
+ex = explain(judge, case, P("against"), Orders(pairs=10), ledger=Path("real.jsonl"), line=0.05,
+             pay=True).value              # asks what the ledger lacks; a second run pays nothing
+```
+
+`Kairos()` (DMind's model behind the Minara gateway, `KAIROS_API_KEY`) speaks Jev's endpoint and takes the same questions unchanged. No price was measured for it, so a run on Kairos takes a call cap (`budget=Budget(usd=None, calls=200)`) or a `price` you pass. Its answers are read as recorded on 2026-11-21; `pytest -m live -k kairos` asks it for real.
+
+`Decisions()` (OpenAI, `OPENAI_API_KEY`) takes the same questions: they are declared once, in TypeSafe's form, and translated. Without `pay=True` you get the quote. With every answer already in the ledger you get the explanation, and pay nothing.
+
+A `Function` judge is not a pinned model: its code can change while its name stays. So each new `Function` is asked afresh. Give it a `version` and its answers are reused from the ledger like a pinned model's.
+
+## The reading
+
+Every explanation carries its floors and one reading.
+
+**The line** a value must clear is the largest of three:
+- the line you state;
+- the order floor: how far the answer moves when the same facts come in another order (five shuffles);
+- the noise line: what the largest of n values crosses 5 times in 100 by chance.
+
+**The noise line is sized for the estimate it is held against:**
+- A leave-one-out effect is one difference of two answers.
+- An exact Shapley value is a weighted mean over every coalition, so it is quieter.
+- A value from sampled orders takes the answers' noise carried through those orders, or the spread between the two halves of the orders if that is larger.
+
+The answers' noise comes from repeats of the full state (five by default), with Student's t for so few. A noise sd you measured elsewhere on many repeats can be passed as `noise_sd` and is taken as known. One repeat measures no noise, and the report says so.
+
+**What gets named:**
+- **Carries / holds back:** the answer falls / rises without the fact, at or past the line. They are listed apart, never by the size of the effect alone.
+- **Unsettled:** a named fact whose two halves of the sampled orders disagree by more than the line. More orders would settle it.
+- **Hidden from leave-one-out:** facts Shapley credits past the line that leave-one-out misses.
+- **Violations:** for a question you declare monotone ("at least one headline ..."), deletions that raise the answer past the line.
+
+**The word:**
+- `moved`: a fact clears the line;
+- `saturated`: both ends at the same edge of the scale;
+- `flat`: nothing moves;
+- `below the order floor`: reordering moves the answer as much as everything together does;
+- `hidden`: the move clears every floor, and no single fact does.
+
+`movedby.report` prints it as text or JSON. `movedby.plot` (the `plot` extra) draws the values against the line, with leave-one-out as a ring, and the walk from no fact to every fact.
+
+### How well the line holds
+
+Measured on a noisy judge (sd 0.02) with six facts, two of which do nothing; `tests/test_noise.py` pins it.
+
+| | a do-nothing fact named | a +0.30 effect found | a +0.10 effect found |
+|---|---|---|---|
+| leave-one-out, 3 repeats | 1.5% of runs | 64% | 17% |
+| leave-one-out, 5 repeats (the default) | 0.2% | 99% | 34% |
+| exact Shapley, 5 repeats | 0.8% | 100% | 100% |
+| sampled orders (10 pairs), 5 repeats | 0.8% | 100% | 96% |
+
+Three repeats are too few to pin a judge's noise, which is why five is the default.
+
+## Case files and the command line
+
+```bash
+movedby plan case.json            # the quote; calls nothing
+movedby run case.json --pay       # the explanation; --json for machines
+movedby control --judge jev --pay # the three planted cases and their gates (48 calls); exit 1 on a failed gate
+```
+
+A case file names the judge, the state, the facts (`list_facts` makes every item of a list a fact), the questions, the target, the estimator and the line. The format is in `movedby/casefile.py`. A malformed file comes back as a list of its problems.
+
+A case file is trusted input: a `function` judge names a Python module, and loading the file imports it.
+
+## What a paid run guards against
+
+- **No access** (no key, 401, 403). The first call goes out alone. If it is refused, nothing is recorded and nothing else is asked, so fixing the key and running again asks everything.
+- **A ledger that cannot be written.** What is still queued is cancelled, and the error says how many answers were asked and lost.
+- **A failed call** (a timeout, a 500, an answer that cannot be read). It becomes a row with its error and is asked again only with `retry_failed=True` (`--retry-failed`).
+- **A judge dearer than quoted.** After the first 20 calls a per-token judge's tokens per character are measured, and the rest is gated against what is left of the budget.
+- **A write that was cut off.** A last ledger line without its newline holds no row; it is skipped on reading and removed by the next write.
+
+## Rules it keeps (each one learned on a real judge)
+
+1. **One renderer, canonical bytes.** Every state is built by `render`; the request is sent as the exact bytes its cache key hashes, with JSON keys sorted. Key order alone moved Decisions by two points. With sorted keys, movedby rebuilt betlab101's requests byte for byte, and Decisions gave its stored answers back exactly.
+2. **Both ends, always.** No fact and every fact are in every plan: a flat answer and a hidden one look alike to the probe.
+3. **Floors before attribution.** A judge that answers the same request identically can still move by 0.30 when the same facts come in another order (Decisions on desk101's states and on the NVIDIA case).
+4. **Signed naming, and a monotone check** where the question allows it.
+5. **A failed call is a row, never a number.** A refusal is a `Refusal` answer; another model behind a pinned name is `ModelMoved`.
+6. **Nothing is paid without saying so.** `pay=False` is the default, a quote is an upper bound, and the default budget is one dollar.
+
+## What the method does not show
+
+- How the answer responds to its input, not what happens inside the model; a vendor can change the model behind a pinned name.
+- "Removed" means what the removal rule says; another rule gives other numbers.
+- A per-fact number averages over how facts work together.
+- **`Gap` is not additive across the reference:** a fact that alone carries the judge across the reference, and with others pulls it back, gets credited both ways, near zero.
+- Scored by an outcome (`Loss`), a fact can be sound evidence and still point away from what happened.
+- Planted cases test the estimators and the renderer; they do not prove faithfulness on real states.
+- Two runs on one ledger at the same time both pay: there is no lock.
+
+## Tutorial
+
+`tutorial/nvidia.ipynb`: NVIDIA in the fortnight to 2026-11-25 (Huang resigns, results, reinstatement, the 31.5% day and the two after), Jev and Decisions on "where does NVDA close on Dec 3", from a ledger shipped with it, so it runs without a key:
+
+```bash
+uv sync --group tutorial
+uv run --group tutorial jupyter lab tutorial/nvidia.ipynb
+```
+
+## Development
+
+```bash
+uv sync
+uv run pytest                 # sockets disabled: no test can call a provider
+uv run mypy src/movedby       # the package ships py.typed
+uv run pytest -m live         # opt-in and paid: the planted `single` case on Jev, Kairos and Decisions; a judge without its key is skipped
+```
+
+`tests/golden/` holds three planted cases about invented places and the 96 answers Jev and Decisions gave to every subset of them (betlab101, 2026-11-21); the golden test reproduces betlab101's numbers from those rows.
+
+Tested on Python 3.12, 3.13 and 3.14, and with the lowest versions `pyproject.toml` allows. `RELEASING.md` has the steps of a release.
+
+MIT licence. movedby is an independent project: it is not affiliated with or endorsed by TypeSafe, DMind or OpenAI, whose names are used here only to say which models it can ask.

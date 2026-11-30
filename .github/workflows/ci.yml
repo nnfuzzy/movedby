@@ -1,0 +1,56 @@
+# The checks of the standalone repository. Inside the private monorepo this file sits in a
+# subdirectory, where GitHub does not read it; it takes effect once `movedby/` is the root.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: tests, Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --python ${{ matrix.python }}
+      # sockets are disabled in the tests: no job can call a provider or spend anything
+      - run: uv run pytest
+      - run: uv run mypy src/movedby
+
+  floors:
+    # the lowest versions pyproject.toml allows, so the stated floors are true
+    name: tests, lowest dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv venv --python 3.12
+      - run: uv pip compile --resolution lowest-direct --extra plot pyproject.toml -o floors.txt
+      - run: uv pip install -e ".[plot]" -c floors.txt pytest pytest-socket hypothesis mypy
+      - run: .venv/bin/python -m pytest
+
+  build:
+    name: build and try the wheel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv build --no-sources
+      # the built wheel, alone in a fresh environment: the README's first run must work
+      - run: uv venv --python 3.12 fresh
+      - run: uv pip install --python fresh/bin/python dist/*.whl
+      - run: fresh/bin/python tests/first_run.py
+      - run: fresh/bin/movedby --help

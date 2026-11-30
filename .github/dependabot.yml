@@ -1,0 +1,8 @@
+# Keeps the workflow actions current. Python dependencies are floors, not pins, and the
+# floors job in CI checks them; they are not bumped automatically.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

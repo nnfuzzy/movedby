@@ -1,0 +1,50 @@
+# Changelog
+
+## 0.1.0 (unreleased, 2026-11-26)
+
+The first version: Jev and OpenAI Decisions, four estimators, the floors, the planted controls, the ledger, the quote, the command line, two charts and the NVIDIA tutorial.
+
+- `case`, `render`: facts with a removal rule (`Delete`, `Replace`); one renderer, with a seeded shuffle for the order floor; requests sent as the canonical bytes their cache key hashes.
+- `estimators`: `LeaveOneOut`, `Exact`, `Orders` (seeded, each order walked forwards and backwards), `Stories`; plans are data; every plan asks both ends and each fact left out.
+- `answers`, `target`: one answer shape for every provider; `P`, `Choice`, `Expected`, `Gap`, `Loss`, `Policy`; a missing, refused or mismatched answer is an `Err`.
+- `judges`: `TypeSafe` (Jev, pinned `jev-1.14.0`), `Decisions` (`gpt-6-luna`, questions translated from TypeSafe's form), `Function`; pure `request` / `parse`, one `send`, no retry.
+- `ledger`, `run`: an append-only JSONL ledger keyed by request; `explain` quotes without `pay`, gates on a budget, re-measures a per-token price after the first calls, and explains from the ledger.
+- `floor`, `read`: repeat floor, order floor, the noise line for the largest of n effects; signed naming, the monotone check, the five reading words.
+- `controls`: the three planted cases from betlab101 (single, irrelevant, twin) and their gates.
+- `casefile`, `cli`, `report`: case files, `movedby plan | run | control`, text and JSON.
+- `plot` (extra `plot`): the values against the line with leave-one-out as a ring, and the waterfall.
+
+### Prepared for release, 2026-11-29
+
+- **Kairos.** `Kairos()` asks DMind's model behind the Minara gateway on Jev's endpoint: asked as `DMIND/Kairos`, answering as `kairos`, and that pair is the pin. No price is known, so it runs under a call cap. Named `kairos` in case files and `movedby control`. The answer-reading code is shared with Jev.
+- **Python 3.12.** The package needs 3.12, not 3.13; tested on 3.12, 3.13 and 3.14.
+- **Floors that are true.** `httpx>=0.27`, `numpy>=1.26`, `matplotlib>=3.8` for the charts; the suite passes on exactly those.
+- **Packaging.** Project links, keywords and classifiers; a CI workflow (three Pythons, the lowest dependencies, the built wheel alone running the README's first example) and a release workflow that publishes through PyPI's trusted publishing on a version tag. Both take effect in the standalone repository.
+
+### Before the first public commit, 2026-11-30
+
+- **The tutorial ships no price series.** The 40 daily closes of NVDA came through a market-data vendor's API and are gone from `tutorial/data/`. What ships is the one sentence the judges were sent about the price, with its source named. The sentence is byte for byte what was sent, so the shipped ledger still holds every answer and the notebook still runs without a key (`tests/test_tutorial.py`).
+
+### After the review of the release pull request, 2026-11-29
+
+Twenty findings, each reproduced by a test that failed first (`tests/test_hardening.py`).
+
+- **The renderer.** Lists that hold facts are found before anything is taken out, so a fact inside a later list item is removed from that item and not from the one that moved up. A list whose facts are replaced, not deleted, is reordered for the order floor too.
+- **Money.** A paid run on a judge without a price needs a call cap; without one it is refused (`Unpriced`), where it used to run unbounded. `movedby control` uses a cap of 16 calls a case on such a judge, so it runs on Kairos.
+- **The reading.** The rounding allowance at the line is relative to the line, and a value of zero reaches no line; halves that agree are settled also on a line of zero.
+- **The ledger.** A write cut off inside a character costs its own row only; a whole row that is not text is an error naming its line.
+- **Stored and provider answers.** A stored answer with a damaged number is unreadable instead of raising later; a score too large for a float is out of range; a Decisions probability list of the wrong type, or an entry without its value, is malformed.
+- **Case files and cases.** Facts that are not a list, a path step that is neither key nor index, a file that is not text, a fact without a path, and a story whose label is also a fact's name all come back as problems.
+- **The planted twin.** Twins that move nothing are no longer said to count on their own.
+- **Release.** Only a pushed tag publishes to PyPI; the rehearsal installs exactly the version under review.
+
+### After the review of 2026-11-28
+
+- **The noise line.** Student's t on the repeats (five by default, three before); sized for the estimator (`exact_factor`, `orders_factor`, the halves' spread on top for sampled orders). A do-nothing fact was named in 14.5% of noisy runs before and in at most 1.5% after.
+- **The reading.** `loo_line` for the leave-one-out column and violations; `unsettled` for named facts whose halves disagree; the report says what the noise line rests on; float ties at the line no longer decide.
+- **Access.** No key, 401 or 403: the first call goes out alone, a refusal writes no row and stops the run (`NoAccess`).
+- **The ledger.** A write failure cancels what is queued and reports the answers lost; a cut-off last line is skipped and removed; a line that is no row is an error naming it; rows are fsynced.
+- **Money.** The re-quote uses measured tokens per character; usage stays on rows whose answer was rejected.
+- **Inputs.** A `Policy` that raises, a target that is not finite, a damaged stored answer, and every malformed case-file field come back as problems. Stories are validated; `Stories()` takes the case's.
+- **`Function` judges** are asked afresh by each new instance unless they carry a `version`.
+- **Typing and API.** `Judge` has read-only members; mypy clean; the names a run needs are importable from `movedby`.

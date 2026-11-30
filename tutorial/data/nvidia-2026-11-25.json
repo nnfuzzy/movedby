@@ -1,0 +1,69 @@
+{
+  "symbol": "NVDA",
+  "as_of": "2026-11-25",
+  "horizon": "2026-12-03",
+  "note": "News written in our own words. Each item was checked on 2026-11-26 against the page named in `source`, which states it: n1 on the SEC filing, n3 and n4 on a broker's copy of NVIDIA's release (NVIDIA's own page was not fetched), the rest on Yahoo Finance. `tape` is the one sentence the judges were sent about the price: it was computed on 2026-11-26 from NVDA's daily closes of October and November 2026 (source: Twelve Data) and their usual daily move over the 240 sessions before. The closes themselves are not shipped.",
+  "tape": "NVDA closed at $149.30 on 2026-11-25, 3.9% lower that day and 5.9% lower the day before. On 2026-11-23 it rose 31.5%, after falling 14.0% on 2026-11-20 to $125.53, its lowest close in this period. It is 30.7% below its close 20 sessions earlier and 37.6% below its high of $239.24 on 2026-10-06. Daily moves over the last 20 sessions were 3.7 times their usual size.",
+  "news": [
+    {
+      "id": "n10",
+      "date": "2026-11-25",
+      "text": "Nvidia shares fell 8% at the open, giving back more of Monday's rally.",
+      "source": "https://finance.yahoo.com/markets/stocks/live/nvidia-live-updates-nvidia-stock-falls-as-exuberance-fades-after-jensen-huangs-return-as-ceo-142100906.html"
+    },
+    {
+      "id": "n9",
+      "date": "2026-11-24",
+      "text": "Monday's rebound revived bets on at least two more Federal Reserve rate hikes; an Evercore strategist pointed to AI stress.",
+      "source": "https://finance.yahoo.com/markets/stocks/live/nvidia-live-updates-nvidia-stock-falls-as-exuberance-fades-after-jensen-huangs-return-as-ceo-142100906.html"
+    },
+    {
+      "id": "n8",
+      "date": "2026-11-24",
+      "text": "Huang is to testify before the Senate Banking Committee next week, and House members called for a public hearing.",
+      "source": "https://finance.yahoo.com/markets/stocks/live/nvidia-live-updates-nvidia-stock-falls-as-exuberance-fades-after-jensen-huangs-return-as-ceo-142100906.html"
+    },
+    {
+      "id": "n7",
+      "date": "2026-11-24",
+      "text": "Nvidia shares fell about 7% as the rally faded; Huang apologized to employees at a company-wide meeting and called his actions not acceptable.",
+      "source": "https://finance.yahoo.com/markets/stocks/live/nvidia-live-updates-nvidia-stock-falls-as-exuberance-fades-after-jensen-huangs-return-as-ceo-142100906.html"
+    },
+    {
+      "id": "n6",
+      "date": "2026-11-23",
+      "text": "Nvidia shares rose more than 30%, their best day since May 2003, adding nearly $1 trillion in market value.",
+      "source": "https://finance.yahoo.com/technology/article/nvidia-reinstates-jensen-huang-as-ceo-stock-rockets-141145439.html"
+    },
+    {
+      "id": "n5",
+      "date": "2026-11-23",
+      "text": "The board reinstated Huang as CEO before its inquiries into his conduct had concluded, saying talks with senior US officials left it without a national security concern.",
+      "source": "https://finance.yahoo.com/technology/article/nvidia-reinstates-jensen-huang-as-ceo-stock-rockets-141145439.html"
+    },
+    {
+      "id": "n4",
+      "date": "2026-11-17",
+      "text": "Nvidia guided fourth-quarter revenue to $130 billion, plus or minus 3%, assuming no data-center compute revenue from China.",
+      "source": "https://www.jamessharp.co.uk/market-news/nvidia-announces-financial-results-for-third-quarter-fiscal-2027/"
+    },
+    {
+      "id": "n3",
+      "date": "2026-11-17",
+      "text": "Nvidia reported third-quarter revenue of $115.8 billion, up 103% from a year earlier, with $107.6 billion from data centers.",
+      "source": "https://www.jamessharp.co.uk/market-news/nvidia-announces-financial-results-for-third-quarter-fiscal-2027/"
+    },
+    {
+      "id": "n2",
+      "date": "2026-11-12",
+      "text": "Reports tied the resignation to an affair with a woman suspected of being a Chinese spy, an executive of a firm suspected of smuggling Nvidia chips to China.",
+      "source": "https://finance.yahoo.com/technology/article/nvidia-reinstates-jensen-huang-as-ceo-stock-rockets-141145439.html"
+    },
+    {
+      "id": "n1",
+      "date": "2026-11-12",
+      "text": "Jensen Huang resigned as Nvidia's president, CEO and board member; CFO Colette Kress became interim CEO.",
+      "source": "https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000082/nvidiaannouncesceotransiti.htm"
+    }
+  ]
+}
