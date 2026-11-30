@@ -24,7 +24,7 @@ jobs:
         python: ["3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --python ${{ matrix.python }}
       # sockets are disabled in the tests: no job can call a provider or spend anything
       - run: uv run pytest
@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - run: uv venv --python 3.12
       - run: uv pip compile --resolution lowest-direct --extra plot pyproject.toml -o floors.txt
       - run: uv pip install -e ".[plot]" -c floors.txt pytest pytest-socket hypothesis mypy
@@ -47,7 +47,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - run: uv build --no-sources
       # the built wheel, alone in a fresh environment: the README's first run must work
       - run: uv venv --python 3.12 fresh
