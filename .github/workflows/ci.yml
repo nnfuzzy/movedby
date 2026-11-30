@@ -23,7 +23,7 @@ jobs:
       matrix:
         python: ["3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --python ${{ matrix.python }}
       # sockets are disabled in the tests: no job can call a provider or spend anything
@@ -35,7 +35,7 @@ jobs:
     name: tests, lowest dependencies
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v6
       - run: uv venv --python 3.12
       - run: uv pip compile --resolution lowest-direct --extra plot pyproject.toml -o floors.txt
@@ -46,7 +46,7 @@ jobs:
     name: build and try the wheel
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v6
       - run: uv build --no-sources
       # the built wheel, alone in a fresh environment: the README's first run must work
