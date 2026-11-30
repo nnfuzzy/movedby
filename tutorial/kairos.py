@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 import nvidia
+
 from movedby.estimators import LeaveOneOut
 from movedby.judges import Kairos
 from movedby.report import problem_text, quote_text, text
