@@ -65,7 +65,7 @@ ex = explain(judge, case, P("against"), Orders(pairs=10), ledger=Path("real.json
              pay=True).value              # asks what the ledger lacks; a second run pays nothing
 ```
 
-`Kairos()` (DMind's model behind the Minara gateway, `KAIROS_API_KEY`) speaks Jev's endpoint and takes the same questions unchanged. No price was measured for it, so a run on Kairos takes a call cap (`budget=Budget(usd=None, calls=200)`) or a `price` you pass. Its answers are read as recorded on 2026-11-21; `pytest -m live -k kairos` asks it for real.
+`Kairos()` (DMind's model behind the Minara gateway, `KAIROS_API_KEY`) speaks Jev's endpoint and takes the same questions unchanged. No price was measured for it, so a run on Kairos takes a call cap (`budget=Budget(usd=None, calls=200)`) or a `price` you pass. The adapter was built from an answer recorded on 2026-11-21, and Kairos answered live from the package on 2026-11-30 (`tutorial/kairos.py`); `pytest -m live -k kairos` asks it the planted case for real.
 
 `Decisions()` (OpenAI, `OPENAI_API_KEY`) takes the same questions: they are declared once, in TypeSafe's form, and translated. Without `pay=True` you get the quote. With every answer already in the ledger you get the explanation, and pay nothing.
 
@@ -184,6 +184,24 @@ A case file is trusted input: a `function` judge names a Python module, and load
 uv sync --group tutorial
 uv run --group tutorial jupyter lab tutorial/nvidia.ipynb
 ```
+
+`tutorial/kairos.py` asks Kairos the same case in a small step of 20 calls (no fact, every fact three times, five other orders, each fact left out), paid on 2026-11-30 and shipped in `tutorial/nvidia.kairos.ledger.jsonl`:
+
+```bash
+uv run python tutorial/kairos.py          # reads the ledger: no key, nothing called
+```
+
+The three judges on p(NVDA closes more than 3% lower), from the two ledgers:
+
+| judge | no fact | every fact, asked three times | the same facts in five other orders | order floor | reading |
+|---|---|---|---|---|---|
+| Jev | 0.06 | 0.60, 0.62, 0.62 | 0.51 to 0.60 | 0.10 | `moved` |
+| Decisions | 0.02 | 0.35, 0.35, 0.35 | 0.38 to 0.65 | 0.30 | `hidden` |
+| Kairos | 0.38 | 0.29, 0.29, 0.31 | 0.35 to 0.38 | 0.09 | `flat` |
+
+- Decisions repeats itself exactly and moves most when the facts are reordered.
+- Kairos moves least under reordering, and as little for the facts: all 20 of its answers lie between 0.29 and 0.39, with no news, with all of it, in any order.
+- Jev and Decisions were read from sampled orders (177 calls each), Kairos from leave-one-out. The question is the tutorial's, written once for all three and not tuned for Kairos. One case, and five orders give a lower bound.
 
 ## Development
 

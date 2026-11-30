@@ -8,6 +8,7 @@ vendor's API and are not ours to pass on.
 import importlib.util
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -55,3 +56,44 @@ def test_every_answer_the_tutorial_needs_is_in_the_shipped_ledger(nvidia, judge)
             raise AssertionError(f"the ledger lacks answers: {quote}")
         case Err(problem):
             raise AssertionError(problem)
+
+
+@pytest.fixture
+def kairos(tmp_path, monkeypatch):
+    """The Kairos run beside the tutorial, reading a copy of its own shipped ledger."""
+    monkeypatch.syspath_prepend(str(TUTORIAL))  # it imports the tutorial's case as its sibling
+    spec = importlib.util.spec_from_file_location("kairos_tutorial", TUTORIAL / "kairos.py")
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    copy = tmp_path / "nvidia.kairos.ledger.jsonl"
+    shutil.copy(module.LEDGER, copy)
+    monkeypatch.setattr(module, "LEDGER", copy)
+    yield module
+    sys.modules.pop("nvidia", None)
+
+
+def test_kairos_small_step_is_answered_from_its_shipped_ledger(kairos):
+    record = kairos.RECORD
+    match kairos.run():
+        case Ok(Explanation() as ex):
+            assert ex.quote.calls == 0  # nothing left to ask
+            assert ex.quote.cached == record["calls"]
+            assert ex.models == ("kairos",)
+            assert (round(ex.attribution.none, 3), round(ex.attribution.full, 3)) == record["ends"]
+            assert round(ex.floors.repeat_spread, 3) == record["repeat_spread"]
+            assert round(ex.floors.order_floor, 3) == record["order_floor"]
+            assert ex.reading.word == record["word"]
+        case Ok(quote):
+            raise AssertionError(f"the ledger lacks answers: {quote}")
+        case Err(problem):
+            raise AssertionError(problem)
+
+
+def test_kairos_whole_plan_would_pay_only_what_the_small_step_did_not(kairos):
+    match kairos.run(full=True):
+        case Ok(quote) if not isinstance(quote, Explanation):
+            assert (quote.calls, quote.cached) == (157, 20)
+        case other:
+            raise AssertionError(other)

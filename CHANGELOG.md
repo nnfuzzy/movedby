@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Tutorial: Kairos on the NVIDIA case.** `tutorial/kairos.py` asks Kairos what Jev and Decisions were asked, in a small step of 20 calls paid on 2026-11-30; the answers ship in `tutorial/nvidia.kairos.ledger.jsonl`, so the script runs without a key. Kairos reads `flat`: its answers lie between 0.29 and 0.39 whatever it is given, and reordering moves it by 0.09. The README has the three judges side by side. This was the first live run of the Kairos adapter from the package.
+
 ## 0.1.0 (2026-11-30)
 
 The first version: Jev and OpenAI Decisions, four estimators, the floors, the planted controls, the ledger, the quote, the command line, two charts and the NVIDIA tutorial.
