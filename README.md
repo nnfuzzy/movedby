@@ -202,6 +202,7 @@ The three judges on p(NVDA closes more than 3% lower), from the two ledgers:
 - Decisions repeats itself exactly and moves most when the facts are reordered.
 - Kairos moves least under reordering, and as little for the facts: all 20 of its answers lie between 0.29 and 0.39, with no news, with all of it, in any order.
 - Jev and Decisions were read from sampled orders (177 calls each), Kairos from leave-one-out. The question is the tutorial's, written once for all three and not tuned for Kairos. One case, and five orders give a lower bound.
+- Kairos is documented with a return template for 15 minutes, 1 hour and 4 hours (`news_return` in DMind's `kairos-skill`). The tutorial's question is a custom one over five trading days, so `flat` is a reading of this question, not of that template.
 
 ## Development
 
@@ -216,4 +217,10 @@ uv run pytest -m live         # opt-in and paid: the planted `single` case on Je
 
 Tested on Python 3.12, 3.13 and 3.14, and with the lowest versions `pyproject.toml` allows. `RELEASING.md` has the steps of a release.
 
-MIT licence. movedby is an independent project: it is not affiliated with or endorsed by TypeSafe, DMind or OpenAI, whose names are used here only to say which models it can ask.
+## Licence and notice
+
+MIT licence. movedby is an independent project: it is not affiliated with or endorsed by TypeSafe, DMind, Minara or OpenAI, whose names are used here only to say which models it can ask.
+
+The recorded answers in `tutorial/` and `tests/golden/` are outputs of those providers' models, published as measurements with their dates. They say how a model answered these requests on that day. A provider can change the model behind a name, and another question can give another picture.
+
+Nothing here is investment advice. The tutorial asks about a stock because its facts are public and its outcome can be checked.

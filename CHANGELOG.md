@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Tutorial: Kairos on the NVIDIA case.** `tutorial/kairos.py` asks Kairos what Jev and Decisions were asked, in a small step of 20 calls paid on 2026-11-30; the answers ship in `tutorial/nvidia.kairos.ledger.jsonl`, so the script runs without a key. Kairos reads `flat`: its answers lie between 0.29 and 0.39 whatever it is given, and reordering moves it by 0.09. The README has the three judges side by side. This was the first live run of the Kairos adapter from the package.
+- **README: a notice, and Kairos's documented horizons.** A "Licence and notice" section says that the recorded answers are third-party model outputs published as dated measurements, that the project is not affiliated with the providers (Minara now named), and that nothing is investment advice. The tutorial section says that Kairos's documented return template covers 15 minutes to 4 hours, while the tutorial asks about five trading days.
 
 ## 0.1.0 (2026-11-30)
 
