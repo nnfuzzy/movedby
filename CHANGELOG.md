@@ -4,6 +4,7 @@
 
 - **Tutorial: Kairos on the NVIDIA case.** `tutorial/kairos.py` asks Kairos what Jev and Decisions were asked, in a small step of 20 calls paid on 2026-11-30; the answers ship in `tutorial/nvidia.kairos.ledger.jsonl`, so the script runs without a key. Kairos reads `flat`: its answers lie between 0.29 and 0.39 whatever it is given, and reordering moves it by 0.09. The README has the three judges side by side. This was the first live run of the Kairos adapter from the package.
 - **README: a notice, and Kairos's documented horizons.** A "Licence and notice" section says that the recorded answers are third-party model outputs published as dated measurements, that the project is not affiliated with the providers (Minara now named), and that nothing is investment advice. The tutorial section says that Kairos's documented return template covers 15 minutes to 4 hours, while the tutorial asks about five trading days.
+- **Tutorial: said versus did, the free part.** `tutorial/said_did.py` compares what a judge says about a fact (a side question per fact: raises, lowers or neither, asked ten times on the full state) with what the fact did to its answer, and gives one word per fact: `backed`, `contradicted`, `not shown`, `cannot tell`, `unsaid`, `quiet`, `unsettled`. How many of the ten answers have to agree is measured on four planted sayers over 1,000 seeded runs (`--planted`): six. No judge is asked yet; the paid part follows. Nothing under `src/` changed.
 
 ## 0.1.0 (2026-11-30)
 
