@@ -142,3 +142,42 @@ def problem_text(problem: Problem) -> str:
         case LedgerTrouble(detail=detail):
             return f"the ledger: {detail}"
     return repr(problem)
+
+
+LISTED = 4  # named facts a caption lists before it counts the rest
+CLOSE = 1e-9
+
+
+def what_set_the_line(ex: Explanation) -> str:
+    """Which of the three set the line: the order of the facts, the judge's noise, or the stated one."""
+    line, f = ex.reading.line, ex.floors
+    if f.order_floor > 0 and abs(line - f.order_floor) <= CLOSE:
+        return f"Order alone moves this answer by {f.order_floor:.2f}, which sets the line."
+    if f.noise_line > 0 and abs(line - f.noise_line) <= CLOSE:
+        return "The judge's own noise sets the line."
+    return "The line is the stated one."
+
+
+def caption(ex: Explanation) -> str:
+    """One line under a figure: what to follow in it, and why nothing is named when nothing is."""
+    r, a = ex.reading, ex.attribution
+    named = [k for k, _ in (*r.carries, *r.holds_back)]
+    move = abs(a.full - a.none)
+    if named:
+        listed = ", ".join(named[:LISTED])
+        more = f" and {len(named) - LISTED} more" if len(named) > LISTED else ""
+        clears = "fact clears" if len(named) == 1 else "facts clear"
+        return f"{len(named)} {clears} the line of {r.line:.2f}: {listed}{more}. {what_set_the_line(ex)}"
+    match r.word:
+        case "saturated":
+            return ("No fact is named: the answer is at the same edge of the scale with no fact "
+                    f"({a.none:.2f}) and with every fact ({a.full:.2f}).")
+        case "flat":
+            return ("No fact is named: from no fact to every fact the answer moves by "
+                    f"{move:.2f}, less than the line of {r.line:.2f}.")
+        case "below the order floor":
+            return (f"No fact is named: the facts together move the answer by {move:.2f}, and their order "
+                    f"alone moves it by {ex.floors.order_floor:.2f}.")
+        case _:
+            return (f"No single fact clears the line of {r.line:.2f}, although the facts together move the "
+                    f"answer by {move:.2f}. {what_set_the_line(ex)}")

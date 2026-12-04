@@ -124,6 +124,10 @@ The answers' noise comes from repeats of the full state (five by default), with 
 
 `movedby.report` prints it as text or JSON. `movedby.plot` (the `plot` extra) draws the values against the line, with leave-one-out as a ring, and the walk from no fact to every fact.
 
+![Jev on the NVIDIA case: three facts clear the line and are drawn in the accent, the rest is grey](https://raw.githubusercontent.com/nnfuzzy/movedby/main/docs/bars-nvidia-jev.png)
+
+Colour says one thing in these figures: the accent marks the facts the reading names. Everything else is grey, and a bar's direction is the side of zero it lies on. Under each figure stands the reading's caption (`movedby.report.caption`): what to follow, and what set the line. The colours and the type are one value, `movedby.theme.HOUSE`; `bars(ex, case, theme=dataclasses.replace(HOUSE, accent="#b85c41"))` draws with another. The picture above is rebuilt from the tutorial's shipped ledger by `tools/readme_figure.py`, with no key.
+
 ### How well the line holds
 
 Measured on a noisy judge (sd 0.02) with six facts, two of which do nothing; `tests/test_noise.py` pins it.
