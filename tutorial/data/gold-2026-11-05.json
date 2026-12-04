@@ -1,0 +1,42 @@
+{
+  "symbol": "XAU/USD",
+  "as_of": "2026-11-05",
+  "last_close": "2026-11-05",
+  "horizon": "2026-11-16",
+  "note": "The same question four weeks earlier, written on 2026-12-02 with the end already known: the items were chosen by someone who had seen what gold did next, which a case taken on the day does not suffer from. News in our own words; each item was checked on 2026-12-02 against the page named in `source`, a bullion dealer's weekly review dated 2026-11-16, not the original releases. `tape` was computed on 2026-12-02 from the daily closes of XAU/USD on weekday sessions (source: Twelve Data); the closes are not shipped. `outcome` is from the same series: the close on the horizon day against the close on the as-of day.",
+  "tape": "Gold (XAU/USD) closed at $4,114.40 on 2026-11-05, 1.4% higher that day and 3.5% higher the session before. It fell on 10 of the last 20 sessions and rose on 10; the largest move was 3.5% higher on 2026-11-04. Its lowest close in those sessions was $3,883.59 on 2026-10-30. It is 0.5% below its close 20 sessions earlier and 11.7% below its close of $4,658.59 on 2026-08-25.",
+  "outcome": {"date": "2026-11-16", "close": 3864.44, "change_pct": -6.1, "direction": "fall"},
+  "stories": {},
+  "news": [
+    {
+      "id": "goldman",
+      "date": "2026-11-05",
+      "text": "Goldman Sachs cut its end-2026 gold target to $4,150 from $4,650.",
+      "source": "https://goldenarkreserve.com/insights/gold-price-forecast-november-2026/"
+    },
+    {
+      "id": "odds",
+      "date": "2026-11-05",
+      "text": "Futures put the chance of a Fed rate increase in December at about 81%.",
+      "source": "https://goldenarkreserve.com/insights/gold-price-forecast-november-2026/"
+    },
+    {
+      "id": "funds",
+      "date": "2026-11-05",
+      "text": "Gold funds took in $2.7 billion in October and held a record 4,275 tonnes at the end of the month, the World Gold Council reported.",
+      "source": "https://goldenarkreserve.com/insights/gold-price-forecast-november-2026/"
+    },
+    {
+      "id": "central-banks",
+      "date": "2026-11-03",
+      "text": "Central banks bought 321 tonnes of gold from July to September, 42% more than a year earlier, the World Gold Council reported.",
+      "source": "https://goldenarkreserve.com/insights/gold-price-forecast-november-2026/"
+    },
+    {
+      "id": "fed-hike",
+      "date": "2026-09-16",
+      "text": "The Federal Reserve raised its rate to 3.75-4.00%, its first increase in three years.",
+      "source": "https://goldenarkreserve.com/insights/gold-price-forecast-november-2026/"
+    }
+  ]
+}

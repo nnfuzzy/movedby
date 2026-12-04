@@ -1,0 +1,75 @@
+{
+  "symbol": "XAU/USD",
+  "as_of": "2026-12-02",
+  "last_close": "2026-12-01",
+  "horizon": "2026-12-10",
+  "note": "News written in our own words. Each item was checked on 2026-12-02 against the page named in `source`, which states it; the pages are news sites and one bullion dealer's weekly review, not the banks' or agencies' own releases, which were not fetched. The case is taken on the morning of 2026-12-02: the last close is that of 2026-12-01, and one item is from the morning after it. `tape` is the one sentence the judges are sent about the price: it was computed on 2026-12-02 from the daily closes of XAU/USD on weekday sessions since October 2026 (source: Twelve Data), and the high it names is the highest close in the series fetched, which starts in June 2026. The closes themselves are not shipped. Other vendors quote other closes for the same day.",
+  "tape": "Gold (XAU/USD) closed at $3,617.17 on 2026-12-01, 0.4% lower that day and 0.6% lower the session before. It fell on 14 of the last 20 sessions and rose on 6; the largest move was 4.0% lower on 2026-11-20. Its lowest close in those sessions was $3,520.57 on 2026-11-20. It is 7.7% below its close 20 sessions earlier and 22.4% below its close of $4,658.59 on 2026-08-25.",
+  "stories": {
+    "the banks": ["ubs-dec", "ubs-nov", "goldman"],
+    "the Fed and the dollar": ["ism", "odds", "dollar", "waller"],
+    "who holds gold": ["specs", "central-banks"]
+  },
+  "news": [
+    {
+      "id": "ubs-dec",
+      "date": "2026-12-02",
+      "text": "UBS cut its end-2026 gold target to $4,250 from $4,500, kept $5,000 for end-2027 and advised buying gradually on dips below $4,000.",
+      "source": "https://www.mitrade.com/insights/commodity-analysis/gold/gold-3600-ism-yields-ubs-cut"
+    },
+    {
+      "id": "ism",
+      "date": "2026-12-01",
+      "text": "The US ISM manufacturing index for November came in at 55.4 against 55.0 expected, its eleventh month of expansion in a row.",
+      "source": "https://www.mitrade.com/insights/commodity-analysis/gold/gold-3600-ism-yields-ubs-cut"
+    },
+    {
+      "id": "odds",
+      "date": "2026-12-01",
+      "text": "Futures put the chance of a quarter-point Fed rate increase at the December 8-9 meeting at about 91% and of a half-point increase at about 9%.",
+      "source": "https://www.mitrade.com/insights/commodity-analysis/gold/gold-3600-ism-yields-ubs-cut"
+    },
+    {
+      "id": "hormuz",
+      "date": "2026-12-01",
+      "text": "Oil rose nearly 5%, with WTI at $86.40, after reports that tankers had hit mines in the Strait of Hormuz.",
+      "source": "https://www.mitrade.com/insights/commodity-analysis/gold/gold-3600-ism-yields-ubs-cut"
+    },
+    {
+      "id": "dollar",
+      "date": "2026-11-30",
+      "text": "The dollar index reached 104.59, its highest in 20 months, after gaining 2.4% in November; the 10-year real yield stood at 2.78%.",
+      "source": "https://www.fxempire.com/forecasts/article/gold-price-forecast-fed-rate-hike-bets-keep-pressure-on-gold-1648824"
+    },
+    {
+      "id": "specs",
+      "date": "2026-11-24",
+      "text": "Speculators' net long position in gold futures fell to 101,411 contracts, the smallest since May.",
+      "source": "https://www.fxempire.com/forecasts/article/gold-price-forecast-fed-rate-hike-bets-keep-pressure-on-gold-1648824"
+    },
+    {
+      "id": "ubs-nov",
+      "date": "2026-11-18",
+      "text": "UBS lowered its end-2026 gold target to $4,500, kept $5,000 for end-2027 and said it expects support near $3,800 to hold.",
+      "source": "https://www.investing.com/news/commodities-news/why-isnt-gold-rallying-despite-its-bullish-investment-case-ubs-explains-5036400"
+    },
+    {
+      "id": "waller",
+      "date": "2026-11-18",
+      "text": "Fed Governor Christopher Waller said a half-point rate increase may be necessary.",
+      "source": "https://www.cnbc.com/2026/11/19/gold-prices-fall-fed-rates-dollar.html"
+    },
+    {
+      "id": "goldman",
+      "date": "2026-11-05",
+      "text": "Goldman Sachs cut its end-2026 gold target to $4,150 from $4,650.",
+      "source": "https://goldenarkreserve.com/insights/gold-price-forecast-november-2026/"
+    },
+    {
+      "id": "central-banks",
+      "date": "2026-11-03",
+      "text": "Central banks bought 321 tonnes of gold from July to September, 42% more than a year earlier, the World Gold Council reported.",
+      "source": "https://goldenarkreserve.com/insights/gold-price-forecast-november-2026/"
+    }
+  ]
+}
