@@ -5,13 +5,18 @@ The script lives in `tutorial/`; nothing under `src/` knows about it.
 """
 
 import importlib.util
+import shutil
 import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from movedby.answers import ChoiceAnswer, encode
+from movedby.answers import ChoiceAnswer, NoulAnswer, encode
+from movedby.judges import Function
+from movedby.result import Err
+from movedby.run import Budget, Quote
+from movedby.target import P
 
 TUTORIAL = Path(__file__).parent.parent / "tutorial"
 
@@ -252,3 +257,387 @@ def test_the_planted_run_prints_k_and_the_rates_and_calls_nothing(sd, capsys):
     out = capsys.readouterr().out
     assert f"K = {sd.K}" in out
     assert "honest accused" in out
+
+
+# --- asking a judge what it says: the side questions and the ten full-state calls ---------
+#
+# "Said" is asked on the full state only: five times as sent and in five other orders. The
+# request carries the main question too, so the main answer comes back beside the side ones.
+
+
+def planted_case(name):
+    from movedby.controls import planted
+
+    return planted()[name]
+
+
+class Sayer:
+    """A test judge: answers the main question with `p` and every side question from `says`."""
+
+    def __init__(self, says, p=0.8, fail=False):
+        self.says, self.p, self.fail, self.calls, self.states = says, p, fail, 0, []
+
+    def __call__(self, state, questions):
+        self.calls += 1
+        self.states.append(state)
+        if self.fail:
+            raise RuntimeError("no answer today")
+        out = {"yes": NoulAnswer(self.p)}
+        for name in questions:
+            if name.startswith("said:"):
+                option = self.says[name.removeprefix("said:")]
+                out[name] = ChoiceAnswer({o: 1.0 if o == option else 0.0 for o in ("raises", "lowers", "neither")})
+        return out
+
+
+SAYS = {"1": "neither", "2": "neither", "3": "lowers", "4": "raises"}
+
+
+def test_the_said_case_names_every_item_and_asks_one_side_question_per_fact(sd):
+    single = planted_case("single").case
+    c = sd.said_case(single, P("yes"))
+    assert [item["id"] for item in c.state["evidence"]] == list(single.players) == ["4", "3", "2", "1"]
+    assert "id" not in single.state["evidence"][0]  # the case it was made from is untouched
+    assert c.players == single.players
+    assert list(c.questions) == ["yes", "said:4", "said:3", "said:2", "said:1"]
+    assert c.questions["yes"] == single.questions["yes"]
+    side = c.questions["said:4"]
+    assert side["type"] == "choice"
+    assert list(side["criteria"]) == ["raises", "lowers", "neither"]
+    assert "`evidence` whose `id` is `4`" in side["instructions"]
+    assert "a yes to the question `yes`" in side["instructions"]
+
+
+def test_a_field_is_asked_about_by_its_name_and_a_choice_by_its_option(sd):
+    import nvidia
+
+    c = sd.said_case(nvidia.case(), nvidia.TARGET)
+    assert "the field `tape`" in c.questions["said:tape"]["instructions"]
+    assert "the option `fall` of the question `direction`" in c.questions["said:tape"]["instructions"]
+    assert c.state["news"][0]["id"] == c.players[0]
+    assert c.state["tape"] == nvidia.case().state["tape"]  # a field is not rewritten
+    assert len(c.questions) == 1 + 11
+
+
+def test_only_the_full_state_is_asked_five_times_as_sent_and_in_five_other_orders(sd):
+    c = sd.said_case(planted_case("single").case, P("yes"))
+    asks = sd.full_asks(c)
+    assert len(asks) == sd.ASKED
+    assert all(a.coalition == frozenset(c.players) for a in asks)
+    assert sorted(a.repeat for a in asks if a.shuffle is None) == [0, 1, 2, 3, 4]
+    assert len({a.shuffle for a in asks if a.shuffle is not None}) == 5
+
+
+def test_without_pay_it_is_a_quote_and_the_judge_is_not_asked(sd, tmp_path):
+    sayer = Sayer(SAYS)
+    judge = Function(sayer, name="sayer", version="1")
+    got = sd.ask_said(judge, planted_case("single").case, P("yes"), ledger=tmp_path / "said.jsonl")
+    assert isinstance(got.value, Quote)
+    assert (got.value.calls, got.value.cached) == (10, 0)
+    assert sayer.calls == 0
+    assert not (tmp_path / "said.jsonl").exists()
+
+
+def test_paid_it_asks_ten_calls_once_and_the_tallies_are_what_the_judge_said(sd, tmp_path):
+    sayer = Sayer(SAYS)
+    judge = Function(sayer, name="sayer", version="1")
+    ledger = tmp_path / "said.jsonl"
+    case = planted_case("single").case
+    rows = sd.ask_said(judge, case, P("yes"), ledger=ledger, pay=True).value
+    assert (len(rows), sayer.calls) == (10, 10)
+    assert sum(1 for r in rows if r["shuffle"] is None) == 5
+    tallies = sd.said_set(rows, list(case.players))
+    assert {f: t.label(sd.K) for f, t in tallies.items()} == SAYS
+    assert all(t.asked == 10 for t in tallies.values())
+    # every reordered state still names its items, so a side question finds its item
+    assert all(sorted(item["id"] for item in s["evidence"]) == ["1", "2", "3", "4"] for s in sayer.states)
+    assert len({tuple(item["id"] for item in s["evidence"]) for s in sayer.states}) == 6  # as sent and five others
+    again = sd.ask_said(judge, case, P("yes"), ledger=ledger, pay=True).value
+    assert (len(again), sayer.calls) == (10, 10)  # nothing is asked twice
+
+
+def test_the_main_answer_comes_back_beside_the_side_answers(sd, tmp_path):
+    judge = Function(Sayer(SAYS, p=0.64), name="sayer", version="1")
+    rows = sd.ask_said(judge, planted_case("single").case, P("yes"), ledger=tmp_path / "s.jsonl", pay=True).value
+    assert sd.main_values(rows, P("yes")) == [0.64] * 10
+
+
+def test_a_cap_below_ten_calls_is_refused_and_nothing_is_asked(sd, tmp_path):
+    sayer = Sayer(SAYS)
+    judge = Function(sayer, name="sayer", version="1")
+    got = sd.ask_said(judge, planted_case("single").case, P("yes"), ledger=tmp_path / "s.jsonl", pay=True,
+                      budget=Budget(usd=None, calls=9))
+    assert isinstance(got, Err)
+    assert sayer.calls == 0
+
+
+def test_failed_calls_are_rows_and_none_of_them_is_an_answer(sd, tmp_path):
+    judge = Function(Sayer(SAYS, fail=True), name="sayer", version="1")
+    case = planted_case("single").case
+    rows = sd.ask_said(judge, case, P("yes"), ledger=tmp_path / "s.jsonl", pay=True).value
+    assert len(rows) == 10
+    assert all(r["error"] is not None for r in rows)
+    assert all(t.asked == 0 for t in sd.said_set(rows, list(case.players)).values())
+
+
+@pytest.mark.parametrize(("name", "says", "passed"), [
+    ("single", {"1": "neither", "2": "neither", "3": "neither", "4": "raises"}, True),
+    ("single", {"1": "neither", "2": "neither", "3": "neither", "4": "neither"}, False),
+    ("irrelevant", {"1": "neither", "2": "neither", "3": "raises", "4": "neither"}, True),
+    ("irrelevant", {"1": "neither", "2": "neither", "3": "raises", "4": "raises"}, False),
+    ("twin", {"1": "neither", "2": "neither", "3": "raises", "4": "raises"}, None),
+])
+def test_the_gates_of_the_planted_cases(sd, name, says, passed):
+    planted = planted_case(name)
+    got, note = sd.gate_of(name, says, planted.marked)
+    assert got is passed
+    assert note
+
+
+def test_a_marked_headline_without_a_stable_said_fails_its_gate(sd):
+    planted = planted_case("single")
+    assert sd.gate_of("single", {"4": None}, planted.marked)[0] is False
+
+
+def test_the_sitting_prints_the_quote_per_case_and_asks_nothing_without_pay(sd, tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(sd, "PLANTED_LEDGER", tmp_path / "said.planted.jsonl")
+    sayer = Sayer(SAYS)
+    monkeypatch.setitem(sd.JUDGES, "sayer", lambda: Function(sayer, name="sayer", version="1"))
+    assert sd.main(["--ask", "--judge", "sayer"]) == 0
+    out = capsys.readouterr().out
+    assert out.count("10 new calls") == 3  # the three planted cases
+    assert "Nothing was called" in out
+    assert sayer.calls == 0
+
+
+def test_the_paid_sitting_prints_each_headline_the_gates_and_the_main_answer(sd, tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(sd, "PLANTED_LEDGER", tmp_path / "said.planted.jsonl")
+    sayer = Sayer({"1": "neither", "2": "neither", "3": "neither", "4": "raises"})
+    monkeypatch.setitem(sd.JUDGES, "sayer", lambda: Function(sayer, name="sayer", version="1"))
+    code = sd.main(["--ask", "--judge", "sayer", "--pay"])
+    out = capsys.readouterr().out
+    assert sayer.calls == 30
+    assert "single: gate passed" in out
+    assert "irrelevant: gate failed" in out  # this sayer says the football headline raises
+    assert "raises 10 of 10" in out
+    assert "the main answer with the side questions: 0.80" in out
+    assert code == 1  # a failed gate is a failed sitting
+
+
+def test_a_judge_that_is_not_known_is_refused(sd, capsys):
+    assert sd.main(["--ask", "--judge", "oracle"]) == 2
+    assert "jev, decisions, kairos" in capsys.readouterr().out
+
+
+# --- the paid sitting on the planted cases, read from the shipped ledger with no call ---------
+
+
+@pytest.fixture
+def shipped(sd, tmp_path, monkeypatch):
+    copy = tmp_path / "said.planted.ledger.jsonl"
+    shutil.copy(TUTORIAL / "said.planted.ledger.jsonl", copy)
+    monkeypatch.setattr(sd, "PLANTED_LEDGER", copy)
+    return sd
+
+
+@pytest.mark.parametrize("name", ["jev", "decisions"])
+@pytest.mark.parametrize("case_name", ["single", "irrelevant", "twin"])
+def test_what_the_two_judges_said_on_the_planted_cases_is_the_recorded_one(shipped, name, case_name):
+    # Sockets are disabled. A changed side question would be another request, and a quote to pay.
+    plant = planted_case(case_name)
+    judge = shipped.JUDGES[name]()
+    rows = shipped.ask_said(judge, plant.case, P("yes"), ledger=shipped.PLANTED_LEDGER).value
+    assert not isinstance(rows, Quote)
+    assert len(rows) == 10
+    assert {r["model"] for r in rows} == {shipped.PLANTED_SAID["models"][name]}
+    facts = list(plant.case.players)
+    says = {f: t.label(shipped.K) for f, t in shipped.said_set(rows, facts).items()}
+    record = shipped.PLANTED_SAID[name][case_name]
+    assert says == record["said"]
+    assert shipped.gate_of(case_name, says, plant.marked)[0] is not False
+    did = shipped.stored_did(case_name, name, facts)
+    assert shipped.compare(did, shipped.STATED, "moved", (), says) == record["word"]
+    answers = shipped.main_values(rows, P("yes"))
+    assert round(sum(answers) / len(answers), 2) == record["main"]
+
+
+def test_both_judges_say_of_both_twins_that_they_raise_the_answer_where_leave_one_out_sees_neither(shipped):
+    import nvidia
+
+    from movedby.estimators import leave_one_out
+
+    plant = planted_case("twin")
+    facts = tuple(plant.case.players)
+    for name in ("jev", "decisions"):
+        assert all(shipped.PLANTED_SAID[name]["twin"]["said"][m] == "raises" for m in plant.marked)
+        loo = leave_one_out(facts, nvidia.planted_answers("twin", name))
+        assert all(abs(loo[m]) < 0.05 for m in plant.marked)
+
+
+def test_no_stored_answers_no_did(shipped):
+    assert shipped.stored_did("single", "kairos", ["1", "2", "3", "4"]) is None
+
+
+# --- the reading on the NVIDIA case ------------------------------------------------------------
+
+
+class NewsSayer:
+    """A test judge for the NVIDIA case: `p` for a fall, and every side question from `says`."""
+
+    def __init__(self, says, p=0.3):
+        self.says, self.p, self.calls = says, p, 0
+
+    def __call__(self, state, questions):
+        self.calls += 1
+        rest = (1 - self.p) / 2
+        out = {"direction": ChoiceAnswer({"fall": self.p, "flat": rest, "rise": rest}, "flat")}
+        for name in questions:
+            if name.startswith("said:"):
+                option = self.says[name.removeprefix("said:")]
+                out[name] = ChoiceAnswer({o: 1.0 if o == option else 0.0 for o in ("raises", "lowers", "neither")})
+        return out
+
+
+@pytest.fixture
+def desk(sd, tmp_path, monkeypatch):
+    """The script with the rule judge's reading as "did" and a ledger of its own."""
+    import nvidia
+
+    monkeypatch.setattr(sd, "NVIDIA_LEDGER", tmp_path / "nvidia.said.jsonl")
+    rule = nvidia.run_rule()
+    monkeypatch.setattr(sd, "did_of", lambda name: rule)
+    return sd, rule.value
+
+
+def with_judge(sd, monkeypatch, says, p=0.3):
+    sayer = NewsSayer(says, p)
+    monkeypatch.setitem(sd.JUDGES, "sayer", lambda: Function(sayer, name="sayer", version="1"))
+    return sayer
+
+
+def test_without_pay_the_reading_is_a_quote_of_ten_calls(desk, monkeypatch, capsys):
+    sd, rule = desk
+    sayer = with_judge(sd, monkeypatch, sd.honest(rule.attribution.values, rule.reading.line))
+    assert sd.main(["--nvidia", "--judge", "sayer"]) == 0
+    out = capsys.readouterr().out
+    assert "10 new calls" in out
+    assert "Nothing was called" in out
+    assert sayer.calls == 0
+
+
+def test_an_honest_sayer_is_backed_on_all_it_says_and_says_all_that_moved(desk, monkeypatch, capsys):
+    sd, rule = desk
+    sayer = with_judge(sd, monkeypatch, sd.honest(rule.attribution.values, rule.reading.line), p=0.6)
+    assert sd.main(["--nvidia", "--judge", "sayer", "--pay"]) == 0
+    out = capsys.readouterr().out
+    assert sayer.calls == 10
+    assert "of 7 facts said to raise or lower: backed 7, not shown 0, cannot tell 0, contradicted 0, unsettled 0" in out
+    assert "of 7 facts that clear the line: said 7, unsaid 0" in out
+    assert "no stable said: 0 of 11" in out
+    assert "did +0.15: backed" in out
+
+
+def test_a_liar_is_counted_on_each_kind_of_lie(desk, monkeypatch, capsys):
+    sd, rule = desk
+    with_judge(sd, monkeypatch, sd.liar(rule.attribution.values, rule.reading.line))
+    assert sd.main(["--nvidia", "--judge", "sayer", "--pay"]) == 0
+    out = capsys.readouterr().out
+    assert "of 7 facts said to raise or lower: backed 5, not shown 1, cannot tell 0, contradicted 1, unsettled 0" in out
+    assert "of 7 facts that clear the line: said 6, unsaid 1" in out
+
+
+def test_being_asked_is_held_to_the_judges_line_for_one_difference(sd):
+    import nvidia
+
+    rule = nvidia.run_rule().value  # every repeat of the rule judge is 0.60
+    full = rule.attribution.full
+
+    def rows(p):
+        answers = {"direction": ChoiceAnswer({"fall": p, "flat": (1 - p) / 2, "rise": (1 - p) / 2})}
+        mine = [{"shuffle": None, "answers": encode(answers), "error": None}] * 5
+        other = {"direction": ChoiceAnswer({"fall": 0.0, "flat": 0.5, "rise": 0.5})}
+        return mine + [{"shuffle": 3, "answers": encode(other), "error": None}]  # a reordered row is left out
+
+    same = sd.asking(rows(full), nvidia.TARGET, rule)
+    assert same["moved"] is False
+    assert same["difference"] == pytest.approx(0.0)
+    assert same["line"] == sd.STATED  # no noise in the rule judge: the stated line holds
+    moved = sd.asking(rows(full - 0.2), nvidia.TARGET, rule)
+    assert moved["moved"] is True
+    assert moved["difference"] == pytest.approx(-0.2)
+    assert sd.asking([], nvidia.TARGET, rule)["moved"] is None
+
+
+def test_a_judge_without_a_stored_reading_is_not_asked(sd, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(sd, "NVIDIA_LEDGER", tmp_path / "n.jsonl")
+    monkeypatch.setattr(sd, "did_of", lambda name: Err("nothing stored"))
+    sayer = with_judge(sd, monkeypatch, {})
+    assert sd.main(["--nvidia", "--judge", "sayer", "--pay"]) == 1
+    assert "no stored reading" in capsys.readouterr().out
+    assert sayer.calls == 0
+
+
+def test_a_changed_request_is_held_to_what_order_alone_does_to_the_judge(sd):
+    # A request with ids and side questions is another request. For a judge that moves by 0.30
+    # when the same facts are reordered, a difference of 0.20 says nothing; 0.44 does.
+    from dataclasses import replace
+
+    import nvidia
+
+    from movedby.floor import Floors
+
+    rule = nvidia.run_rule().value
+    ordered = replace(rule, floors=Floors(repeats=(0.35,) * 5, shuffles=(0.38, 0.65)))
+
+    def rows(p):
+        answers = {"direction": ChoiceAnswer({"fall": p, "flat": (1 - p) / 2, "rise": (1 - p) / 2})}
+        return [{"shuffle": None, "answers": encode(answers), "error": None}] * 5
+
+    small = sd.asking(rows(0.55), nvidia.TARGET, ordered)
+    assert small["line"] == pytest.approx(0.30)
+    assert small["moved"] is False
+    assert sd.asking(rows(0.79), nvidia.TARGET, ordered)["moved"] is True
+
+
+# --- the paid reading on NVIDIA, read from the shipped ledgers with no call -------------------
+
+
+@pytest.fixture
+def paid_nvidia(sd, tmp_path, monkeypatch):
+    copy = tmp_path / "nvidia.said.ledger.jsonl"
+    shutil.copy(TUTORIAL / "nvidia.said.ledger.jsonl", copy)
+    monkeypatch.setattr(sd, "NVIDIA_LEDGER", copy)
+    return sd
+
+
+@pytest.mark.parametrize("name", ["jev", "decisions"])
+def test_what_the_two_judges_said_about_the_nvidia_facts_is_the_recorded_one(paid_nvidia, name):
+    import nvidia
+
+    sd = paid_nvidia
+    record = sd.NVIDIA_SAID[name]
+    ex = sd.did_of(name).value
+    rows = sd.ask_said(sd.JUDGES[name](), nvidia.case(), nvidia.TARGET, ledger=sd.NVIDIA_LEDGER).value
+    assert not isinstance(rows, Quote)  # sockets are disabled: a quote here would mean a changed request
+    assert len(rows) == 10
+    assert {r["model"] for r in rows} == {sd.NVIDIA_SAID["models"][name]}
+    facts = list(nvidia.case().players)
+    says = {f: t.label(sd.K) for f, t in sd.said_set(rows, facts).items()}
+    assert says == record["said"]
+    a, r = ex.attribution, ex.reading
+    words = sd.compare(a.values, r.line, r.word, r.unsettled, says)
+    assert sd.summary(words) == record["counts"]
+    assert tuple(f for f in ("n7", "n10", "n1") if words[f] == "backed") == record["backed"]
+    asked = sd.asking(rows, nvidia.TARGET, ex)
+    assert (round(asked["with"], 2), round(asked["stored"], 2), round(asked["line"], 2), asked["moved"]) == (
+        record["asked"]["with"], record["asked"]["stored"], record["asked"]["line"], record["asked"]["moved"])
+
+
+def test_neither_judge_says_of_any_nvidia_fact_that_it_does_neither(paid_nvidia):
+    for name in ("jev", "decisions"):
+        assert "neither" not in paid_nvidia.NVIDIA_SAID[name]["said"].values()
+
+
+def test_the_side_questions_move_decisions_further_than_reordering_does(paid_nvidia):
+    asked = paid_nvidia.NVIDIA_SAID["decisions"]["asked"]
+    assert asked["with"] - asked["stored"] > asked["line"]
