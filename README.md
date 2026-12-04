@@ -208,6 +208,29 @@ The three judges on p(NVDA closes more than 3% lower), from the two ledgers:
 - Jev and Decisions were read from sampled orders (177 calls each), Kairos from leave-one-out. The question is the tutorial's, written once for all three and not tuned for Kairos. One case, and five orders give a lower bound.
 - Kairos is documented with a return template for 15 minutes, 1 hour and 4 hours (`news_return` in DMind's `kairos-skill`). The tutorial's question is a custom one over five trading days, so `flat` is a reading of this question, not of that template.
 
+### A second case: gold, taken on the day
+
+`tutorial/gold.ipynb` (with `tutorial/gold.py`) is a case taken on 2026-12-02. Gold had fallen by a third since its record in January, and every bank's year-end target stood above the price. The question is where gold closes on 2026-12-10, the day after the Fed decides: more than 3% lower, within 3%, or more than 3% higher. The notebook explains p(rise). Jev and Decisions were asked on 2026-12-04 (550 calls, about 4.6 US cents; `tutorial/gold.ledger.jsonl`), so it runs without a key. Kairos was not asked.
+
+```bash
+uv run --group tutorial jupyter lab tutorial/gold.ipynb
+python tutorial/gold.py        # what every part would ask of each judge, and the bill; calls nothing
+```
+
+| judge | p(rise) with no fact and with every fact | reading | named |
+|---|---|---|---|
+| Jev | 0.03 and 0.25 | `moved` | the Strait of Hormuz, +0.12 |
+| Decisions | 0.01 and 0.00 | `saturated` | nothing |
+
+What it adds to the NVIDIA case:
+
+- **News repeats itself.** Three bank forecasts that each suffice get zero from leave-one-out on a judge you can read; a story (`Stories`) leaves them out at once. On Jev the three together are worth +0.12, under that plan's line of 0.15.
+- **The bill before paying.** Six parts share what they can: the published dose of the dial costs nothing, the stories three calls.
+- **The forecast as a dial.** One item as published and in two planted versions, which are invented and marked as planted. Jev goes from 0.21 to 0.06 when the bank slashes its target and to 0.49 when it raises it; Decisions stays at 0.00, 0.02, 0.00.
+- **`saturated` is a finding.** Decisions never leaves zero for a rise, so the same ledger is read for a fall: 0.42 as sent, and 0.12 to 0.84 when the same eleven facts come in five other orders.
+- **A case that is already over.** The same question on 2026-11-05, written afterwards and said to be: gold then fell 6.1%. It is scored with `Loss`, and Goldman's cut is the item that lowered Jev's loss most.
+- **The market's answer.** Part 9 scores the live case from the ledger, at no cost, once the close of 2026-12-10 is known.
+
 ### Said versus did
 
 `tutorial/said_did.py` asks a judge one side question per fact (does this item make the answer more likely, less likely, or neither), ten times on the full state, and holds what it says against what the fact did. It reads the shipped ledgers with no key:
