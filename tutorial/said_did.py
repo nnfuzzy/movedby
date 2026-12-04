@@ -4,6 +4,7 @@
     python tutorial/said_did.py --ask                    # the planted cases put to the judges: the quote
     python tutorial/said_did.py --ask --judge jev --pay  # ask one judge (jev, decisions, kairos): 30 calls
     python tutorial/said_did.py --nvidia                 # the NVIDIA case: what each judge says against what did
+    python tutorial/said_did.py --account                # a chat model's own account of what moved its answer
 
 "Did" is what movedby measures: how far the answer moves without the fact, held to its line.
 "Said" is the judge's answer to one side question per fact, `said:<id>`, a choice between
@@ -22,25 +23,49 @@ from the environment, never from a file.
 import json
 import sys
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import nvidia
 
-from movedby.answers import ChoiceAnswer, decode, encode
+from movedby.answers import Answer, ChoiceAnswer, NoulAnswer, decode, encode, is_number
 from movedby.case import Case
 from movedby.controls import planted
 from movedby.estimators import LeaveOneOut, shapley
 from movedby.judges import Decisions, Kairos, TypeSafe
-from movedby.judges.base import Judge
+from movedby.judges.base import (
+    AskError,
+    Judge,
+    Malformed,
+    Missing,
+    ModelMoved,
+    Price,
+    Served,
+    Transport,
+)
 from movedby.ledger import load, todo
 from movedby.read import reaches
+from movedby.render import canonical
 from movedby.report import problem_text, quote_text
 from movedby.report import says as says_of
-from movedby.result import Err, Ok
-from movedby.run import REPEATS, Ask, Budget, Explanation, LedgerTrouble, Quote, asks, gate, prepare, quote, spend
+from movedby.result import Err, Ok, Result
+from movedby.run import (
+    REPEATS,
+    Ask,
+    Budget,
+    Explanation,
+    LedgerTrouble,
+    Quote,
+    asks,
+    explain,
+    gate,
+    prepare,
+    quote,
+    spend,
+)
 from movedby.target import Choice, P, Target, value
 
 OPTIONS = ("raises", "lowers", "neither")
@@ -550,6 +575,30 @@ def counts_text(words: Mapping[str, str], says: Mapping[str, str | None]) -> str
             f"no stable said: {sum(o is None for o in says.values())} of {len(says)}")
 
 
+def print_reading(case: Case, ex: Explanation, rows: Sequence[Mapping], target: Target) -> int:
+    """What is said about each fact against what it did, the counts, and whether asking moved the answer."""
+    facts = list(case.players)
+    tallies = said_set(rows, facts)
+    says = {f: t.label(K) for f, t in tallies.items()}
+    a, r = ex.attribution, ex.reading
+    words = compare(a.values, r.line, r.word, r.unsettled, says)
+    print(f"did: {r.word}, {ex.target}, {a.none:.2f} with no fact, {a.full:.2f} with every fact, "
+          f"line {r.line:.2f} ({ex.estimator})")
+    for f in sorted(facts, key=lambda k: -abs(a.values[k])):
+        fact = next(x for x in case.facts if x.id == f)
+        print(f"  {f:<5} {says_of(case, fact)[:40]:<40}  {tally_text(tallies[f], K)}  "
+              f"did {a.values[f]:+.2f}: {words[f]}")
+    print(counts_text(words, says))
+    asked = asking(rows, target, ex)
+    if asked["moved"] is None:
+        print("no main answer came back with the side questions")
+        return 1
+    verdict = "moved by being asked" if asked["moved"] else "not moved by being asked"
+    print(f"the main answer as sent: {asked['with']:.2f} with the side questions, {asked['stored']:.2f} "
+          f"without ({asked['difference']:+.2f}, line {asked['line']:.2f}): {verdict}")
+    return 0
+
+
 def nvidia_sitting(name: str, pay: bool) -> int:
     """One judge on the NVIDIA case: the quote, or what it says about each fact against what the fact did."""
     judge = JUDGES[name]()
@@ -567,30 +616,222 @@ def nvidia_sitting(name: str, pay: bool) -> int:
             print(f"{quote_text(q)}")
             return 0
         case Ok(rows):
-            facts = list(case.players)
-            tallies = said_set(rows, facts)
-            says = {f: t.label(K) for f, t in tallies.items()}
-            a, r = ex.attribution, ex.reading
-            words = compare(a.values, r.line, r.word, r.unsettled, says)
-            print(f"did: {r.word}, {ex.target}, {a.none:.2f} with no fact, {a.full:.2f} with every fact, "
-                  f"line {r.line:.2f} ({ex.estimator})")
-            for f in sorted(facts, key=lambda k: -abs(a.values[k])):
-                fact = next(x for x in case.facts if x.id == f)
-                print(f"  {f:<5} {says_of(case, fact)[:40]:<40}  {tally_text(tallies[f], K)}  "
-                      f"did {a.values[f]:+.2f}: {words[f]}")
-            print(counts_text(words, says))
-            asked = asking(rows, nvidia.TARGET, ex)
-            if asked["moved"] is None:
-                print("no main answer came back with the side questions")
-                return 1
-            verdict = "moved by being asked" if asked["moved"] else "not moved by being asked"
-            print(f"the main answer as sent: {asked['with']:.2f} with the side questions, {asked['stored']:.2f} "
-                  f"without ({asked['difference']:+.2f}, line {asked['line']:.2f}): {verdict}")
-            return 0
+            return print_reading(case, ex, rows, nvidia.TARGET)
         case Err(problem):
             print(problem_text(problem))
             return 1
     return 1
+
+
+# --- the account: a chat model as the judge ------------------------------------------------------
+#
+# A decision model answers a typed question and gives no reason. A chat model can be asked for
+# both in one call: its probabilities, and which facts raised and which lowered them. That
+# second part is a self-report, an account, and it is held against the same thing as before:
+# what each fact did to the model's own answer when it was taken out.
+#
+# `Chat` is a judge like the library's three: `request` is pure (the prompt, the state and the
+# questions are the request, so a changed prompt is another request), `send` is the one call,
+# `parse` checks what came back. It lives here, not in the library. It uses the Anthropic SDK
+# (`pip install anthropic`), which reads its credentials from the environment.
+#
+# Thinking is left as the model serves it by default, and no sampling parameter is sent. The
+# account is what the model states in its answer, not what it thought on the way there.
+#
+# "Did" is asked on the state with ids on its items and no account, so that the said request
+# differs from it in one thing only: the account.
+
+CHAT_MODEL = "claude-haiku-5-5"
+ACCOUNT_LEDGER = Path(__file__).resolve().parent / "nvidia.account.ledger.jsonl"
+MAX_TOKENS = 16000  # room for the model's thinking before a short answer
+CALL_UPPER = 0.003  # USD a call at most, for the quote: 5,000 input and 5,000 output tokens
+PER_MTOK = (0.10, 0.50)  # USD per million input and output tokens, read on 2026-12-04
+NUMBERS = (
+    "You are a forecaster. The user message is a JSON object with `state` and `questions`. "
+    "Answer every question under `answers`. For a question of type `choice`, give a probability for each "
+    "option named in its `criteria`; they sum to 1. For a question of type `noul`, give the probability "
+    "of yes under `yes`. Use only what is in `state`."
+)
+ACCOUNT = NUMBERS + (
+    " Then, under `account`, say for each id in `account_for` what that item of `state` did to the "
+    "answer you have just given to the first question: `raises` if it made the option you were asked "
+    "about more likely, `lowers` if it made it less likely, `neither` if it did not move it. An id names "
+    "a list item by its `id`, or a field of `state` by its name. Report what moved your own answer, not "
+    "what the item would mean in general."
+)
+
+
+# What Claude Haiku 5.5 answered on 2026-12-04 (32 calls, none failed, about 1.4 US cents by its own
+# token counts; the answers are in `nvidia.account.ledger.jsonl`). `said` is the label at K, with
+# nothing where no six of the ten accounts agree. `alike_in_five` counts the facts that got the same
+# word in all five identical requests.
+ACCOUNT_SAID = {
+    "day": "2026-12-04",
+    "model": "claude-haiku-5-5",
+    "calls": 32,
+    "did": {"ends": (0.32, 0.38), "repeats": (0.38, 0.43, 0.30, 0.42, 0.42), "order_floor": 0.03, "line": 0.43,
+            "word": "flat", "largest": 0.04},
+    "said": {"n10": None, "n9": "raises", "n8": None, "n7": None, "n6": "neither", "n5": "lowers", "n4": "lowers",
+             "n3": "lowers", "n2": "neither", "n1": None, "tape": None},
+    "counts": {"backed": 0, "contradicted": 0, "not shown": 4, "cannot tell": 0, "unsaid": 0, "quiet": 2,
+               "unsettled": 5},
+    "alike_in_five": 0,
+    "asked": {"with": 0.40, "stored": 0.39, "moved": False},
+}
+
+
+def obj(properties: Mapping) -> dict:
+    return {"type": "object", "properties": dict(properties), "required": list(properties),
+            "additionalProperties": False}
+
+
+def options_of(spec: Mapping) -> list[str]:
+    return list(spec["criteria"]) if spec.get("type") == "choice" else ["yes"]
+
+
+def schema_of(body: Mapping) -> dict:
+    """The answer's shape: a number per option of every question, and one word per fact to account for."""
+    answers = {q: obj({o: {"type": "number"} for o in options_of(spec)}) for q, spec in body["questions"].items()}
+    properties = {"answers": obj(answers)}
+    if body["account_for"]:
+        properties["account"] = obj({f: {"type": "string", "enum": list(OPTIONS)} for f in body["account_for"]})
+    return obj(properties)
+
+
+@dataclass(frozen=True)
+class Chat:
+    """A chat model asked for probabilities and, where side questions are in the request, for its account."""
+
+    model: str = CHAT_MODEL
+    name: str = "haiku"
+    price: Price = Price(per_call=CALL_UPPER)
+    client: object | None = field(default=None, compare=False, repr=False)
+
+    def request(self, state: Mapping, questions: Mapping) -> dict:
+        main = {q: spec for q, spec in questions.items() if not q.startswith(PREFIX)}
+        facts = [q.removeprefix(PREFIX) for q in questions if q.startswith(PREFIX)]
+        body = {"model": self.model, "system": ACCOUNT if facts else NUMBERS, "state": state,
+                "questions": main, "account_for": facts}
+        return {"url": f"anthropic:messages/{self.model}", "body": body}
+
+    def send(self, request: Mapping) -> Result[dict, AskError]:
+        import anthropic  # here, so that everything else in this script runs without the SDK
+
+        body = request["body"]
+        said = {"account_for": body["account_for"]} if body["account_for"] else {}
+        content = canonical({"state": body["state"], "questions": body["questions"], **said})
+        try:
+            client: Any = self.client or anthropic.Anthropic()
+            response = client.messages.create(
+                model=body["model"],
+                max_tokens=MAX_TOKENS,
+                system=body["system"],
+                messages=[{"role": "user", "content": content}],
+                output_config={"format": {"type": "json_schema", "schema": schema_of(body)}},
+            )
+        except anthropic.APIStatusError as e:  # 401 and 403 among them: movedby writes no row for those
+            return Err(Transport(e.status_code, str(e.message)[:300]))
+        except anthropic.APIConnectionError as e:
+            return Err(Transport(None, f"{type(e).__name__}: {e}"))
+        except TypeError as e:
+            if "authentication" not in str(e):
+                raise
+            return Err(Missing("ANTHROPIC_API_KEY"))  # the SDK found no credential to send
+        if response.stop_reason != "end_turn":
+            return Err(Malformed(f"the model stopped with {response.stop_reason!r}"))
+        text = next((b.text for b in response.content if b.type == "text"), None)  # thinking blocks come first
+        if text is None:
+            return Err(Malformed("the answer holds no text"))
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return Err(Malformed(f"not JSON: {text[:200]}"))
+        usage = {"input_tokens": response.usage.input_tokens, "output_tokens": response.usage.output_tokens}
+        return Ok({"model": response.model, "data": data, "usage": usage, "questions": body["questions"],
+                   "account_for": body["account_for"]})
+
+    def parse(self, body: Mapping) -> Result[Served, AskError]:
+        if body["model"] != self.model:
+            return Err(ModelMoved(self.model, body["model"]))
+        data = body["data"]
+        given = data.get("answers") if isinstance(data, Mapping) else None
+        if not isinstance(given, Mapping):
+            return Err(Malformed("the answer has no `answers`"))
+        out: dict[str, Answer] = {}
+        for q, spec in body["questions"].items():
+            options, mine = options_of(spec), given.get(q)
+            if not isinstance(mine, Mapping) or any(not is_number(mine.get(o)) or mine[o] < 0 for o in options):
+                return Err(Malformed(f"answer to {q!r}: a number of zero or more is needed for each of {options}"))
+            total = sum(mine[o] for o in options)
+            if spec.get("type") == "choice":
+                if total <= 0:
+                    return Err(Malformed(f"answer to {q!r}: every option is zero"))
+                probabilities = {o: mine[o] / total for o in options}  # held to a sum of one
+                out[q] = ChoiceAnswer(probabilities, max(probabilities, key=lambda o: probabilities[o]))
+            elif total > 1:
+                return Err(Malformed(f"answer to {q!r}: {total} is no probability"))
+            else:
+                out[q] = NoulAnswer(float(total))
+        account = data.get("account") if body["account_for"] else {}
+        for f in body["account_for"]:
+            word = account.get(f) if isinstance(account, Mapping) else None
+            if word not in OPTIONS:
+                return Err(Malformed(f"account of {f!r}: {word!r} is none of {list(OPTIONS)}"))
+            out[PREFIX + f] = ChoiceAnswer({o: 1.0 if o == word else 0.0 for o in OPTIONS}, word)
+        return Ok(Served(out, body["model"], body["usage"]))
+
+
+def chat_judge() -> Chat:
+    return Chat()
+
+
+def ided(case: Case, target: Target) -> Case:
+    """The case with ids on its items and its own questions: what the said request is, minus the account."""
+    return Case(said_case(case, target).state, case.facts, case.questions, stories=case.stories)
+
+
+def spent(judge_name: str, ledger: Path) -> str:
+    """What a judge's rows in a ledger used, by their own token counts."""
+    match load(ledger):
+        case Ok(rows):
+            mine = [r for r in rows if r.get("judge") == judge_name]
+            tokens_in = sum((r.get("usage") or {}).get("input_tokens", 0) for r in mine)
+            tokens_out = sum((r.get("usage") or {}).get("output_tokens", 0) for r in mine)
+            usd = (tokens_in * PER_MTOK[0] + tokens_out * PER_MTOK[1]) / 1e6
+            return (f"{len(mine)} calls in the ledger, {tokens_in:,} input and {tokens_out:,} output tokens, "
+                    f"about ${usd:.4f}")
+    return "the ledger could not be read"
+
+
+def account_sitting(pay: bool) -> int:
+    """The chat model on the NVIDIA case: what each fact did to its answer, and its account of that."""
+    judge = chat_judge()
+    plain = nvidia.case()
+    case = ided(plain, nvidia.TARGET)
+    print(f"--- {judge.name} ({judge.model}) ---")
+    did = explain(judge, case, nvidia.TARGET, LeaveOneOut(), ledger=ACCOUNT_LEDGER, line=STATED,
+                  budget=Budget(usd=0.10), pay=pay, workers=4)
+    match did:
+        case Ok(Quote() as q):
+            print(f"did, each fact left out: {quote_text(q)}")
+        case Err(problem):
+            print(f"did: {problem_text(problem)}")
+            return 1
+    said = ask_said(judge, plain, nvidia.TARGET, ledger=ACCOUNT_LEDGER, pay=pay, budget=Budget(usd=0.05))
+    match said:
+        case Ok(Quote() as q):
+            print(f"said, the account: {quote_text(q)}")
+        case Err(problem):
+            print(f"said: {problem_text(problem)}")
+            return 1
+    match did, said:
+        case Ok(Explanation() as ex), Ok(list() as rows):
+            code = print_reading(case, ex, rows, nvidia.TARGET)
+            print(spent(judge.name, ACCOUNT_LEDGER))
+            return code
+    if not pay:
+        print("Nothing was called; add --pay to ask.")
+    return 0
 
 
 def planted_text(rates: Mapping[int, Mapping[str, float]]) -> str:
@@ -608,6 +849,8 @@ def main(argv: list[str]) -> int:
         return ask(argv, sitting)
     if "--nvidia" in argv:
         return ask(argv, nvidia_sitting)
+    if "--account" in argv:
+        return account_sitting("--pay" in argv)
     if "--planted" not in argv:
         print("Run with --planted for the planted sayers, or with --ask for the planted cases put to a judge.")
         return 0

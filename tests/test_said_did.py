@@ -14,7 +14,8 @@ import pytest
 
 from movedby.answers import ChoiceAnswer, NoulAnswer, encode
 from movedby.judges import Function
-from movedby.result import Err
+from movedby.judges.base import Missing
+from movedby.result import Err, Ok
 from movedby.run import Budget, Quote
 from movedby.target import P
 
@@ -641,3 +642,284 @@ def test_neither_judge_says_of_any_nvidia_fact_that_it_does_neither(paid_nvidia)
 def test_the_side_questions_move_decisions_further_than_reordering_does(paid_nvidia):
     asked = paid_nvidia.NVIDIA_SAID["decisions"]["asked"]
     assert asked["with"] - asked["stored"] > asked["line"]
+
+
+# --- the account: a chat model as the judge ----------------------------------------------------
+#
+# The SDK is installed for these tests; its client is replaced, so no test calls anyone.
+
+
+def rule_reply(content):
+    """A chat model's answer: the tutorial's rule for the numbers, and what HONEST holds for the account."""
+    import json as jsonlib
+
+    import nvidia
+
+    sent = jsonlib.loads(content)
+    p = nvidia.rule(sent["state"], sent["questions"])["direction"].probabilities
+    reply = {"answers": {"direction": {"fall": 2 * p["fall"], "flat": 2 * p["flat"], "rise": 2 * p["rise"]}}}
+    if "account_for" in sent:
+        says = HONEST.get("says") or {}
+        reply["account"] = {f: says.get(f, "neither") for f in sent["account_for"]}
+    return reply
+
+
+HONEST: dict = {}
+
+
+@pytest.fixture
+def sdk():
+    """The Anthropic SDK, which the chat judge imports when it sends; a test that needs it is skipped without it."""
+    return pytest.importorskip("anthropic")
+
+
+class FakeMessages:
+    def __init__(self, reply=rule_reply, model="claude-haiku-5-5", stop="end_turn", error=None, text=None):
+        self.reply, self.model, self.stop, self.error, self.text, self.calls = reply, model, stop, error, text, []
+
+    def create(self, **kwargs):
+        import json as jsonlib
+        from types import SimpleNamespace
+
+        self.calls.append(kwargs)
+        if self.error is not None:
+            raise self.error
+        text = self.text if self.text is not None else jsonlib.dumps(self.reply(kwargs["messages"][0]["content"]))
+        blocks = [SimpleNamespace(type="thinking", thinking=""), SimpleNamespace(type="text", text=text)]
+        return SimpleNamespace(content=blocks, model=self.model, stop_reason=self.stop,
+                               usage=SimpleNamespace(input_tokens=1200, output_tokens=300))
+
+
+class FakeClient:
+    def __init__(self, **kwargs):
+        self.messages = FakeMessages(**kwargs)
+
+
+def chat_with(sd, **kwargs):
+    client = FakeClient(**kwargs)
+    return sd.Chat(client=client), client.messages
+
+
+def nvidia_requests(sd):
+    import nvidia
+
+    case = nvidia.case()
+    with_account = sd.said_case(case, nvidia.TARGET)
+    numbers_only = sd.ided(case, nvidia.TARGET)
+    judge = sd.Chat()
+    return (judge.request(numbers_only.state, numbers_only.questions),
+            judge.request(with_account.state, with_account.questions))
+
+
+def test_a_request_is_pure_and_is_the_prompt_the_state_and_the_questions(sd):
+    numbers, account = nvidia_requests(sd)
+    assert numbers == nvidia_requests(sd)[0]
+    assert numbers["body"]["model"] == "claude-haiku-5-5"
+    assert numbers["body"]["system"] == sd.NUMBERS
+    assert account["body"]["system"] == sd.ACCOUNT
+    assert list(numbers["body"]["questions"]) == list(account["body"]["questions"]) == ["direction"]
+    assert numbers["body"]["account_for"] == []
+    assert len(account["body"]["account_for"]) == 11
+    assert "key" not in str(numbers).lower()
+
+
+def test_the_two_requests_differ_in_the_account_and_nothing_else(sd):
+    numbers, account = nvidia_requests(sd)
+    assert numbers["body"]["state"] == account["body"]["state"]  # both carry the ids on their items
+    assert numbers["body"]["state"]["news"][0]["id"] == "n10"
+    assert {k for k in numbers["body"] if numbers["body"][k] != account["body"][k]} == {"system", "account_for"}
+
+
+def test_the_call_asks_for_a_number_per_option_and_one_word_per_fact_and_sends_no_sampling_parameter(sd, sdk):
+    judge, sent = chat_with(sd)
+    _, account = nvidia_requests(sd)
+    assert isinstance(judge.send(account), Ok)
+    (kwargs,) = sent.calls
+    assert kwargs["model"] == "claude-haiku-5-5"
+    assert kwargs["max_tokens"] >= 4000  # the model thinks before it answers
+    assert not {"temperature", "top_p", "top_k", "thinking"} & set(kwargs)
+    assert kwargs["system"] == sd.ACCOUNT
+    schema = kwargs["output_config"]["format"]["schema"]
+    assert kwargs["output_config"]["format"]["type"] == "json_schema"
+    assert list(schema["properties"]) == ["answers", "account"]  # the answer first, then the account of it
+    direction = schema["properties"]["answers"]["properties"]["direction"]
+    assert list(direction["properties"]) == ["fall", "flat", "rise"]
+    account_schema = schema["properties"]["account"]
+    assert len(account_schema["properties"]) == 11
+    assert account_schema["properties"]["tape"] == {"type": "string", "enum": ["raises", "lowers", "neither"]}
+    for part in (schema, schema["properties"]["answers"], direction, account_schema):
+        assert part["additionalProperties"] is False
+        assert part["required"] == list(part["properties"])
+    assert "minimum" not in str(schema)  # numeric limits are checked here, the API takes none
+
+
+def test_a_request_without_side_questions_asks_for_no_account(sd, sdk):
+    judge, sent = chat_with(sd)
+    numbers, _ = nvidia_requests(sd)
+    assert isinstance(judge.send(numbers), Ok)
+    (kwargs,) = sent.calls
+    assert list(kwargs["output_config"]["format"]["schema"]["properties"]) == ["answers"]
+    assert "account_for" not in kwargs["messages"][0]["content"]
+
+
+def test_what_comes_back_is_probabilities_that_sum_to_one_one_word_per_fact_and_the_usage(sd, sdk):
+    HONEST["says"] = {"n7": "raises", "n3": "lowers"}
+    judge, _ = chat_with(sd)
+    _, account = nvidia_requests(sd)
+    served = judge.parse(judge.send(account).value).value
+    direction = served.answers["direction"]
+    assert sum(direction.probabilities.values()) == pytest.approx(1.0)  # the reply's numbers summed to two
+    assert direction.probabilities["fall"] == pytest.approx(0.55)  # the rule judge on every fact
+    assert served.answers["said:n7"].probabilities == {"raises": 1.0, "lowers": 0.0, "neither": 0.0}
+    assert served.answers["said:n3"].choice == "lowers"
+    assert served.answers["said:n1"].choice == "neither"
+    assert (served.model, dict(served.usage)) == ("claude-haiku-5-5", {"input_tokens": 1200, "output_tokens": 300})
+    HONEST.clear()
+
+
+@pytest.mark.parametrize(("kwargs", "kind"), [
+    ({"stop": "refusal"}, "Malformed"),
+    ({"stop": "max_tokens"}, "Malformed"),
+    ({"text": "not json"}, "Malformed"),
+    ({"model": "claude-haiku-4-5"}, "ModelMoved"),
+    ({"text": '{"answers": {"direction": {"fall": 0.5, "flat": 0.5}}}'}, "Malformed"),  # an option is missing
+    ({"text": '{"answers": {"direction": {"fall": -1, "flat": 1, "rise": 1}}}'}, "Malformed"),
+    ({"text": '{"answers": {"direction": {"fall": 0, "flat": 0, "rise": 0}}}'}, "Malformed"),
+    ({"text": '{"no": 1}'}, "Malformed"),
+])
+def test_an_answer_that_cannot_be_read_is_an_error_and_never_a_number(sd, sdk, kwargs, kind):
+    judge, _ = chat_with(sd, **kwargs)
+    numbers, _ = nvidia_requests(sd)
+    sent = judge.send(numbers)
+    got = sent if isinstance(sent, Err) else judge.parse(sent.value)
+    assert isinstance(got, Err)
+    assert type(got.error).__name__ == kind
+
+
+def test_an_account_with_a_word_that_is_no_option_is_an_error(sd, sdk):
+    bad = '{"answers": {"direction": {"fall": 1, "flat": 1, "rise": 1}}, "account": {"n7": "maybe"}}'
+    judge, _ = chat_with(sd, text=bad)
+    _, account = nvidia_requests(sd)
+    got = judge.parse(judge.send(account).value)
+    assert isinstance(got, Err)
+    assert "n10" in got.error.detail or "maybe" in got.error.detail
+
+
+def test_a_refused_key_no_key_and_a_dropped_line_are_told_apart(sd, sdk):
+    import anthropic
+    import httpx
+
+    numbers, _ = nvidia_requests(sd)
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    refused = anthropic.AuthenticationError("invalid x-api-key", response=httpx.Response(401, request=request),
+                                            body=None)
+    judge, _ = chat_with(sd, error=refused)
+    got = judge.send(numbers)
+    assert (type(got.error).__name__, got.error.status) == ("Transport", 401)  # movedby writes no row for it
+    judge, _ = chat_with(sd, error=anthropic.APIConnectionError(request=request))
+    assert judge.send(numbers).error.status is None
+    judge, _ = chat_with(sd, error=TypeError("Could not resolve authentication method"))
+    assert judge.send(numbers).error == Missing("ANTHROPIC_API_KEY")
+    judge, _ = chat_with(sd, error=TypeError("something else"))
+    with pytest.raises(TypeError, match="something else"):
+        judge.send(numbers)
+
+
+@pytest.fixture
+def account(sd, sdk, tmp_path, monkeypatch):
+    import nvidia
+
+    monkeypatch.setattr(sd, "ACCOUNT_LEDGER", tmp_path / "account.jsonl")
+    rule = nvidia.run_rule().value
+    HONEST["says"] = sd.honest(rule.attribution.values, rule.reading.line)
+    client = FakeClient()
+    monkeypatch.setattr(sd, "chat_judge", lambda: sd.Chat(client=client))
+    yield sd, client.messages
+    HONEST.clear()
+
+
+def test_without_pay_the_account_is_two_quotes_and_nobody_is_asked(account, capsys):
+    sd, sent = account
+    assert sd.main(["--account"]) == 0
+    out = capsys.readouterr().out
+    assert "did, each fact left out: 22 new calls" in out
+    assert "said, the account: 10 new calls" in out
+    assert "Nothing was called" in out
+    assert sent.calls == []
+
+
+def test_paid_the_account_is_thirty_two_calls_a_reading_and_what_it_cost(account, capsys):
+    sd, sent = account
+    assert sd.main(["--account", "--pay"]) == 0
+    out = capsys.readouterr().out
+    assert len(sent.calls) == 32
+    assert sum("account" in c["output_config"]["format"]["schema"]["properties"] for c in sent.calls) == 10
+    assert "did: moved" in out
+    assert "of 7 facts said to raise or lower:" in out
+    assert "the main answer as sent: 0.55 with the side questions, 0.55 without" in out
+    assert "32 calls in the ledger, 38,400 input and 9,600 output tokens, about $0.0086" in out
+    assert sd.main(["--account", "--pay"]) == 0
+    assert len(sent.calls) == 32  # a second start asks nothing
+
+
+# --- the paid account, read from the shipped ledger with no call and no SDK --------------------
+
+
+@pytest.fixture
+def paid_account(sd, tmp_path, monkeypatch):
+    copy = tmp_path / "nvidia.account.ledger.jsonl"
+    shutil.copy(TUTORIAL / "nvidia.account.ledger.jsonl", copy)
+    monkeypatch.setattr(sd, "ACCOUNT_LEDGER", copy)
+    return sd
+
+
+def account_reading(sd):
+    import nvidia
+
+    from movedby.estimators import LeaveOneOut
+    from movedby.run import explain
+
+    judge = sd.Chat()
+    case = sd.ided(nvidia.case(), nvidia.TARGET)
+    ex = explain(judge, case, nvidia.TARGET, LeaveOneOut(), ledger=sd.ACCOUNT_LEDGER, line=sd.STATED).value
+    rows = sd.ask_said(judge, nvidia.case(), nvidia.TARGET, ledger=sd.ACCOUNT_LEDGER).value
+    return case, ex, rows
+
+
+def test_every_answer_of_the_account_is_in_the_shipped_ledger(paid_account):
+    # Sockets are disabled and the SDK is not needed: a changed prompt would be another request and a quote.
+    _, ex, rows = account_reading(paid_account)
+    record = paid_account.ACCOUNT_SAID
+    assert not isinstance(ex, Quote) and not isinstance(rows, Quote)
+    assert ex.quote.calls == 0
+    assert ex.quote.cached + len(rows) == record["calls"]
+    assert ex.models == (record["model"],)
+    assert {r["model"] for r in rows} == {record["model"]}
+
+
+def test_what_the_facts_did_to_the_chat_model_is_the_recorded_reading(paid_account):
+    _, ex, _ = account_reading(paid_account)
+    did = paid_account.ACCOUNT_SAID["did"]
+    assert (round(ex.attribution.none, 2), round(ex.attribution.full, 2)) == did["ends"]
+    assert tuple(round(x, 2) for x in ex.floors.repeats) == did["repeats"]
+    assert round(ex.floors.order_floor, 2) == did["order_floor"]
+    assert round(ex.reading.line, 2) == did["line"]
+    assert ex.reading.word == did["word"]
+    assert round(max(abs(v) for v in ex.attribution.loo.values()), 2) == did["largest"]
+
+
+def test_the_chat_models_account_is_the_recorded_one(paid_account):
+    import nvidia
+
+    sd = paid_account
+    case, ex, rows = account_reading(sd)
+    record = sd.ACCOUNT_SAID
+    tallies = sd.said_set(rows, list(case.players))
+    says = {f: t.label(sd.K) for f, t in tallies.items()}
+    assert says == record["said"]
+    a, r = ex.attribution, ex.reading
+    assert sd.summary(sd.compare(a.values, r.line, r.word, r.unsettled, says)) == record["counts"]
+    assert sum(1 for t in tallies.values() if max(t.as_sent.values()) == 5) == record["alike_in_five"]
+    asked = sd.asking(rows, nvidia.TARGET, ex)
+    assert (round(asked["with"], 2), round(asked["stored"], 2), asked["moved"]) == (
+        record["asked"]["with"], record["asked"]["stored"], record["asked"]["moved"])
