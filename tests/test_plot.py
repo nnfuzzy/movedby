@@ -11,9 +11,11 @@ from movedby.answers import NoulAnswer  # noqa: E402
 from movedby.case import Case, Delete, Fact  # noqa: E402
 from movedby.estimators import Exact  # noqa: E402
 from movedby.judges import Function  # noqa: E402
-from movedby.plot import BAND, DOWN, UP, bars, waterfall  # noqa: E402
+from movedby.plot import bars, waterfall  # noqa: E402
+from movedby.report import caption  # noqa: E402
 from movedby.run import explain  # noqa: E402
 from movedby.target import P  # noqa: E402
+from movedby.theme import HOUSE  # noqa: E402
 
 HEADS = ["Yields rise", "Fed holds", "Bonds slide", "Tech rallies"]
 CASE = Case({"headlines": HEADS}, tuple(Fact(f"h{i}", ("headlines", i), Delete()) for i in range(4)),
@@ -37,21 +39,91 @@ def bar_patches(ax):
     return [p for p in ax.patches if p.get_label() != "_band"]
 
 
-def test_one_bar_per_fact_coloured_by_direction(explained):
-    fig = bars(explained, CASE)
-    ax = fig.axes[0]
+def named_of(ex):
+    return {k for k, _ in (*ex.reading.carries, *ex.reading.holds_back)}
+
+
+def by_size(ex):
+    return sorted(ex.attribution.values, key=lambda k: -abs(ex.attribution.values[k]))
+
+
+def test_the_accent_marks_exactly_the_facts_the_reading_names(explained):
+    ax = bars(explained, CASE).axes[0]
     patches = bar_patches(ax)
     assert len(patches) == 4
-    colours = {round(p.get_width(), 6): to_hex(p.get_facecolor()) for p in patches}
-    assert all(c == UP for w, c in colours.items() if w > 0)
-    assert all(c == DOWN for w, c in colours.items() if w < 0)
+    in_accent = {k for k, p in zip(by_size(explained), patches, strict=True)
+                 if to_hex(p.get_facecolor()) == HOUSE.accent}
+    assert in_accent == named_of(explained)
+    assert {to_hex(p.get_facecolor()) for p in patches} == {HOUSE.accent, HOUSE.quiet}
+
+
+def test_a_bars_colour_does_not_depend_on_its_sign(explained):
+    # the side of zero says the direction: a named fact that raises and one that lowers share the accent
+    values = explained.attribution.values
+    named = named_of(explained)
+    assert any(values[k] > 0 for k in named)
+    assert any(values[k] < 0 for k in named)
+    ax = bars(explained, CASE).axes[0]
+    accents = [p for p in bar_patches(ax) if to_hex(p.get_facecolor()) == HOUSE.accent]
+    assert {p.get_width() > 0 for p in accents} == {True, False}
+
+
+def test_every_figure_carries_the_readings_caption(explained):
+    for fig in (bars(explained, CASE), waterfall(explained, CASE)):
+        assert caption(explained) in [" ".join(t.get_text().split()) for t in fig.texts]
+
+
+def test_another_theme_is_drawn_in_its_own_colours(explained):
+    from dataclasses import replace
+
+    mine = replace(HOUSE, accent="#b85c41", paper="#faf9f5")
+    fig = bars(explained, CASE, theme=mine)
+    assert to_hex(fig.get_facecolor()) == "#faf9f5"
+    assert "#b85c41" in {to_hex(p.get_facecolor()) for p in bar_patches(fig.axes[0])}
+
+
+def test_drawing_asks_for_no_font_or_glyph_that_is_not_there(explained, caplog):
+    import logging
+    import warnings
+
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+    with (caplog.at_level(logging.WARNING, logger="matplotlib.font_manager"),
+          warnings.catch_warnings(record=True) as raised):
+        warnings.simplefilter("always")
+        for fig in (bars(explained, CASE), waterfall(explained, CASE)):
+            FigureCanvasAgg(fig).draw()
+    assert [r.getMessage() for r in caplog.records] == []
+    assert [str(w.message) for w in raised] == []
+
+
+def test_a_step_of_the_walk_shows_where_it_ends_without_a_colour(explained):
+    # Without a colour for the sign, a floating bar would not say which way it goes:
+    # every step carries a dark edge at the end it arrives at.
+    ax = waterfall(explained, CASE).axes[0]
+    a = explained.attribution
+    at, ends = a.none, []
+    for fact in by_size(explained):
+        at += a.values[fact]
+        ends.append(at)
+    edges = sorted(line.get_xdata()[0] for line in ax.lines if line.get_label() == "_end")
+    assert edges == pytest.approx(sorted(ends))
+    assert {to_hex(line.get_color()) for line in ax.lines if line.get_label() == "_end"} == {HOUSE.ink}
+    assert "dark edge" in ax.get_xlabel()
+
+
+def test_the_steps_of_a_walk_are_in_the_accent_only_where_the_fact_is_named(explained):
+    ax = waterfall(explained, CASE).axes[0]
+    in_accent = {k for k, p in zip(by_size(explained), bar_patches(ax), strict=True)
+                 if to_hex(p.get_facecolor()) == HOUSE.accent}
+    assert in_accent == named_of(explained)
 
 
 def test_the_band_spans_the_line(explained):
     ax = bars(explained, CASE).axes[0]
     band = [p for p in ax.patches if p.get_label() == "_band"]
     assert len(band) == 1
-    assert to_hex(band[0].get_facecolor()) == BAND
+    assert to_hex(band[0].get_facecolor()) == HOUSE.ground
     x0, x1 = band[0].get_x(), band[0].get_x() + band[0].get_width()
     assert (x0, x1) == pytest.approx((-explained.line, explained.line))
 

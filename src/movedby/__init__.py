@@ -7,8 +7,8 @@ remote, noisy judge needs on top: a noise floor, a quote before paying, a ledger
 pays twice, and planted cases with known answers.
 
 The names a run needs are here; the report (`movedby.report`), the charts (`movedby.plot`,
-which needs the `plot` extra), the planted controls (`movedby.controls`) and case files
-(`movedby.casefile`) are imported from their modules.
+which needs the `plot` extra), their colours and type (`movedby.theme`), the planted controls
+(`movedby.controls`) and case files (`movedby.casefile`) are imported from their modules.
 """
 
 from importlib.metadata import PackageNotFoundError, version
