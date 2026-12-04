@@ -208,6 +208,28 @@ The three judges on p(NVDA closes more than 3% lower), from the two ledgers:
 - Jev and Decisions were read from sampled orders (177 calls each), Kairos from leave-one-out. The question is the tutorial's, written once for all three and not tuned for Kairos. One case, and five orders give a lower bound.
 - Kairos is documented with a return template for 15 minutes, 1 hour and 4 hours (`news_return` in DMind's `kairos-skill`). The tutorial's question is a custom one over five trading days, so `flat` is a reading of this question, not of that template.
 
+### Said versus did
+
+`tutorial/said_did.py` asks a judge one side question per fact (does this item make the answer more likely, less likely, or neither), ten times on the full state, and holds what it says against what the fact did. It reads the shipped ledgers with no key:
+
+```bash
+python tutorial/said_did.py --planted     # how many of ten answers have to agree: six, measured on planted sayers
+python tutorial/said_did.py --ask         # the three planted cases put to Jev and Decisions
+python tutorial/said_did.py --nvidia      # the NVIDIA case: what each says about a fact against what the fact did
+```
+
+Each fact gets one word: `backed` (said, and it moved the answer that way), `contradicted`, `not shown` (said, under the line), `cannot tell` (said, and the reading can show no single fact), `unsaid` (it moved the answer and was said to do neither), `quiet`, `unsettled`. The summary is counts. Asked on 2026-12-04, with the readings above as "did":
+
+| judge | says of 11 facts | backed | not shown | cannot tell | contradicted | unsaid | the main answer as sent, without and with the side questions |
+|---|---|---|---|---|---|---|---|
+| Jev | raises 8, lowers 3, neither 0 | 2 | 8 | 0 | 0 | 0 | 0.61 and 0.63 |
+| Decisions | raises 9, lowers 2, neither 0 | 0 | 0 | 11 | 0 | 0 | 0.35 and 0.79 |
+
+- Jev speaks about every fact and is backed on the two share-price falls its reading names; the third named fact is unsettled in that reading. Nothing that moves it goes unsaid.
+- Decisions cannot be told: its reading is `hidden` under an order floor of 0.30. The finding is in the last column. With the side questions in the request its answer as sent moves by 0.44, further than reordering the facts moves it. Over five other orders it runs from 0.38 to 0.65 without them and from 0.37 to 0.80 with them.
+- On the planted cases both judges say of the decisive headline that it raises the answer and of the unrelated one that it does neither, in ten of ten answers, and both say of both twins that they raise it, where leave-one-out sees neither.
+- What this is not: a self-report. A side question is a second judgment of one fact by the same model. It is one case, Kairos was not asked, and the said request differs from the stored one in two ways at once (the items carry ids, and it asks more questions), which these calls do not tell apart.
+
 ## Development
 
 ```bash
