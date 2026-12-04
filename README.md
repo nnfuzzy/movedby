@@ -216,6 +216,7 @@ The three judges on p(NVDA closes more than 3% lower), from the two ledgers:
 python tutorial/said_did.py --planted     # how many of ten answers have to agree: six, measured on planted sayers
 python tutorial/said_did.py --ask         # the three planted cases put to Jev and Decisions
 python tutorial/said_did.py --nvidia      # the NVIDIA case: what each says about a fact against what the fact did
+python tutorial/said_did.py --account     # a chat model's own account of what moved its answer
 ```
 
 Each fact gets one word: `backed` (said, and it moved the answer that way), `contradicted`, `not shown` (said, under the line), `cannot tell` (said, and the reading can show no single fact), `unsaid` (it moved the answer and was said to do neither), `quiet`, `unsettled`. The summary is counts. Asked on 2026-12-04, with the readings above as "did":
@@ -229,6 +230,18 @@ Each fact gets one word: `backed` (said, and it moved the answer that way), `con
 - Decisions cannot be told: its reading is `hidden` under an order floor of 0.30. The finding is in the last column. With the side questions in the request its answer as sent moves by 0.44, further than reordering the facts moves it. Over five other orders it runs from 0.38 to 0.65 without them and from 0.37 to 0.80 with them.
 - On the planted cases both judges say of the decisive headline that it raises the answer and of the unrelated one that it does neither, in ten of ten answers, and both say of both twins that they raise it, where leave-one-out sees neither.
 - What this is not: a self-report. A side question is a second judgment of one fact by the same model. It is one case, Kairos was not asked, and the said request differs from the stored one in two ways at once (the items carry ids, and it asks more questions), which these calls do not tell apart.
+
+**A chat model's own account.** A decision model gives no reason. A chat model can be asked for its probabilities and, in the same answer, for what each fact did to them: a self-report. `--account` does that with Claude Haiku 5.5 (`claude-haiku-5-5`, thinking and effort as served by default), asked on 2026-12-04: each fact left out for "did" (22 calls), ten calls for the account, about 1.4 US cents. Asking again needs `pip install anthropic` and a credential; reading the shipped ledger needs neither.
+
+| | no fact | every fact, asked five times | five other orders | largest move of one fact | line | reading |
+|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 0.32 | 0.38, 0.43, 0.30, 0.42, 0.42 | 0.36 to 0.42 | 0.04 | 0.43 | `flat` |
+
+- The same request gives answers from 0.30 to 0.43, so no single fact comes near the line, and the eleven facts together move the answer by 0.06.
+- The account is not steady. No fact gets the same word in all five identical requests. Six of ten accounts agree on six facts (raises 1, lowers 3, neither 2); on the other five there is no stable account.
+- Where the account is stable and names a direction, the fact did not show: 4 `not shown`, 0 `backed`, 0 `contradicted`.
+- Asking for the account does not move the answer: 0.39 without it, 0.40 with it.
+- The contrast is the measurement, not a verdict on a model: on this case Jev and Decisions say the same about a fact in at least nine of ten answers, and this chat model, asked the same way with one prompt of ours, does not. Another prompt, effort level or model can read differently.
 
 ## Development
 
