@@ -12,6 +12,7 @@ from movedby.run import (
     OverBudget,
     Problem,
     Quote,
+    Stopped,
     Unpriced,
     Unreadable,
 )
@@ -141,6 +142,10 @@ def problem_text(problem: Problem) -> str:
             return f"the answer for {list(c)} cannot be read: {reason}"
         case LedgerTrouble(detail=detail):
             return f"the ledger: {detail}"
+        case Stopped(written=written, left=left):
+            asked = "1 call was" if written == 1 else f"{written} calls were"
+            return (f"stopped: {asked} asked and written to the ledger, {left} were not asked. "
+                    "Nothing is lost: run again to ask what is left")
     return repr(problem)
 
 

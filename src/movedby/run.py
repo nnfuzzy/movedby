@@ -19,11 +19,15 @@ What a paid run guards against:
   asked again only with `retry_failed=True`;
 - a per-token judge dearer than quoted: after the first calls its tokens per character are
   measured, and the rest is gated against what is left of the budget.
+
+A paid run can be ended from outside with `stop`: no further call starts, the calls on their
+way are written, and the next run asks only what was left.
 """
 
 import json
+import threading
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
@@ -119,7 +123,15 @@ class LedgerTrouble:
     detail: str
 
 
-type Problem = BadCase | OverBudget | Unpriced | NoAccess | Incomplete | Unreadable | LedgerTrouble
+@dataclass(frozen=True, slots=True)
+class Stopped:
+    """`stop` said yes. The calls on their way were finished and written; `left` calls were not asked."""
+
+    written: int
+    left: int
+
+
+type Problem = BadCase | OverBudget | Unpriced | NoAccess | Incomplete | Unreadable | LedgerTrouble | Stopped
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,17 +275,38 @@ def one(judge: Judge, a: Ask, request: Mapping, k: str, run: str) -> Result[dict
                "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **result})
 
 
-def call(judge: Judge, pending: Sequence[Prepared], ledger: Path,
-         workers: int) -> Result[int, NoAccess | LedgerTrouble]:
+def call(judge: Judge, pending: Sequence[Prepared], ledger: Path, workers: int,
+         stop: Callable[[], bool] | None = None) -> Result[int, NoAccess | LedgerTrouble | Stopped]:
     """Ask every call in `pending`; each row reaches the ledger the moment its call returns.
 
     The first call goes out alone. Once access is refused or a row cannot be written, what
     is still queued is cancelled; calls already on their way finish and are recorded if they can be.
+
+    `stop` is asked before each call starts, one caller at a time. Once it says yes it is not
+    asked again and no further call starts; the calls on their way finish and are written.
     """
     run = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    written, lost = 0, 0
+    written, lost, started = 0, 0, 0
     denied: str | None = None
     broken: str | None = None
+    halted = False  # stop has said yes
+    door = threading.Lock()  # one caller at a time asks stop and counts itself in
+
+    def may_start() -> bool:
+        """Whether one more call may start; counts it when it may."""
+        nonlocal started, halted
+        with door:
+            if halted or denied is not None or broken is not None:
+                return False
+            if stop is not None and stop():
+                halted = True
+                return False
+            started += 1
+            return True
+
+    def guarded(a: Ask, request: Mapping, k: str) -> Result[dict, AskError] | None:
+        """One call, or None when it was not allowed to start."""
+        return one(judge, a, request, k, run) if may_start() else None
 
     def settle(outcome: Result[dict, AskError]) -> bool:
         """Record one outcome; False once the run has to stop."""
@@ -293,14 +326,18 @@ def call(judge: Judge, pending: Sequence[Prepared], ledger: Path,
     alone = pending if workers <= 1 else pending[:1]
     going = True
     for a, request, k in alone:
-        going = settle(one(judge, a, request, k, run))
+        outcome = guarded(a, request, k)
+        going = outcome is not None and settle(outcome)
         if not going:
             break
     if going and len(pending) > len(alone):
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = [pool.submit(one, judge, a, request, k, run) for a, request, k in pending[1:]]
+            futures = [pool.submit(guarded, a, request, k) for a, request, k in pending[1:]]
             for future in as_completed(futures):
-                if not future.cancelled() and not settle(future.result()):
+                if future.cancelled():
+                    continue
+                outcome = future.result()
+                if outcome is None or not settle(outcome):  # stopped, refused, or the ledger cannot be written
                     for queued in futures:
                         queued.cancel()
     if broken is not None:
@@ -308,6 +345,8 @@ def call(judge: Judge, pending: Sequence[Prepared], ledger: Path,
         return Err(LedgerTrouble(f"{broken}; {answers} asked and could not be written"))
     if denied is not None:
         return Err(NoAccess(denied))
+    if halted:  # stop is asked only before a call, so at least one call was left unasked
+        return Err(Stopped(written, len(pending) - started))
     return Ok(written)
 
 
@@ -319,21 +358,26 @@ def measured(first: Sequence[Prepared], rows: Sequence[Mapping]) -> float | None
 
 
 def spend(judge: Judge, pending: Sequence[Prepared], ledger: Path, budget: Budget, workers: int,
-          seen: int) -> Result[None, Problem]:
+          seen: int, stop: Callable[[], bool] | None = None) -> Result[None, Problem]:
     """Ask `pending`. A per-token judge is asked `FIRST` calls, measured, and the rest gated again.
 
     `seen` is the number of ledger rows before this run, so that only this run's rows are measured.
+    A run that `stop` ends is `Stopped` with the counts of the whole of `pending`, whichever part it ended in.
     """
     first, rest = pending[:FIRST], pending[FIRST:]
     per_token = judge.price.per_input_token
     if per_token is None or not rest:
-        match call(judge, pending, ledger, workers):
+        match call(judge, pending, ledger, workers, stop):
             case Err() as stopped:
                 return stopped
         return Ok(None)
-    match call(judge, first, ledger, workers):
+    match call(judge, first, ledger, workers, stop):
+        case Err(Stopped(written=written, left=unasked)):
+            return Err(Stopped(written, unasked + len(rest)))
         case Err() as stopped:
             return stopped
+        case Ok(asked_first):
+            pass
     match load(ledger):
         case Ok(rows):
             fresh = rows[seen:]
@@ -346,7 +390,9 @@ def spend(judge: Judge, pending: Sequence[Prepared], ledger: Path, budget: Budge
     match gate(requote, Budget(left, None), judge):
         case Err() as over:
             return over
-    match call(judge, rest, ledger, workers):
+    match call(judge, rest, ledger, workers, stop):
+        case Err(Stopped(written=written, left=unasked)):
+            return Err(Stopped(asked_first + written, unasked))
         case Err() as stopped:
             return stopped
     return Ok(None)
@@ -439,13 +485,20 @@ def sense(case: Case, estimator: Estimator, repeats: int, shuffles: int) -> Resu
 def explain(judge: Judge, case: Case, target: Target, estimator: Estimator, *, ledger: Path, line: float,
             budget: Budget = Budget(), pay: bool = False, repeats: int = REPEATS, shuffles: int = 5,
             workers: int = 8, retry_failed: bool = False, monotone: bool = False,
-            noise_sd: float | None = None) -> Result[Quote | Explanation, Problem]:
+            noise_sd: float | None = None,
+            stop: Callable[[], bool] | None = None) -> Result[Quote | Explanation, Problem]:
     """The quote (`pay=False`), or the explanation, with every call kept in `ledger`.
 
     `line` is the line you state; the reading uses the largest of it, the noise line and
     the order floor. `monotone=True` declares an "at least one ..." question, so deletions
     that raise its answer are reported. `noise_sd` replaces the noise estimated from the
     repeats with one measured elsewhere on many repeats, and is taken as known.
+
+    `stop` ends a paid run early. It is asked before each call starts, from whichever thread
+    is about to make the call (one at a time), so it has to be quick and safe to call from any
+    thread: `threading.Event().is_set` is. Once it says yes no further call starts, the calls
+    on their way finish and are written, and the result is `Err(Stopped(written, left))`.
+    Running again asks what was left. Without `pay`, or with nothing to ask, it is never asked.
     """
     match validate(case):
         case Err() as bad_case:
@@ -474,7 +527,7 @@ def explain(judge: Judge, case: Case, target: Target, estimator: Estimator, *, l
                 return over
         wanted = set(todo([k for _, _, k in prepared], rows, retry_failed))
         pending = list({k: (a, request, k) for a, request, k in prepared if k in wanted}.values())
-        match spend(judge, pending, ledger, budget, workers, seen=len(rows)):
+        match spend(judge, pending, ledger, budget, workers, seen=len(rows), stop=stop):
             case Err() as stopped:
                 return stopped
         match load(ledger):
