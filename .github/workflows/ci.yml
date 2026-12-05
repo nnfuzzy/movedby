@@ -25,6 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
+      # what Qt links against on a machine without a screen; the desk's tests run offscreen
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 libopengl0 libxkbcommon0 libfontconfig1 libdbus-1-3
       - run: uv sync --python ${{ matrix.python }}
       # sockets are disabled in the tests: no job can call a provider or spend anything
       - run: uv run pytest

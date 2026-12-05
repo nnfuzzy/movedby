@@ -153,6 +153,28 @@ A case file names the judge, the state, the facts (`list_facts` makes every item
 
 A case file is trusted input: a `function` judge names a Python module, and loading the file imports it.
 
+## The desk
+
+```bash
+pip install "movedby[desk]"              # PySide6 and matplotlib; in the repository now, on PyPI from 0.2.0
+movedby desk tutorial/nvidia-jev.json    # the NVIDIA case from its shipped ledger: no key, nothing asked
+```
+
+One window over one case and its ledger, read from top to bottom: who was asked what and when, the bill, the floors, the chart, the facts, and the ledger's rows with the newest last. A switch moves between the options of a choice, so the same ledger is read for a fall, for no move and for a rise.
+
+The window reads. It has no button, and nothing in it can send a request or write the ledger: a view is `explain(..., pay=False)`. A ledger with answers missing shows the quote and no reading. Every number is the report's (`movedby.report.as_json`), and the chart is the library's own. The one picture the desk adds is the floors: the same request asked again and the same facts in other orders, as dots on the answer's scale, with the line as a band around the answer to every fact.
+
+A case built in Python opens the same way, with `explain`'s arguments and no `pay`:
+
+```python
+import gold                               # tutorial/gold.py
+from movedby import TypeSafe, desk
+
+desk.show(TypeSafe(), gold.case(), gold.TARGET, gold.ORDERS, ledger=gold.LEDGER, line=0.05)
+```
+
+`import movedby` and the other commands never load Qt. The extra installs `PySide6-Essentials`; without it `movedby desk` says which extra to install and `movedby.desk.model` still gives the window's content as plain values.
+
 ## What a paid run guards against
 
 - **No access** (no key, 401, 403). The first call goes out alone. If it is refused, nothing is recorded and nothing else is asked, so fixing the key and running again asks everything.
@@ -272,12 +294,13 @@ Each fact gets one word: `backed` (said, and it moved the answer that way), `con
 uv sync
 uv run pytest                 # sockets disabled: no test can call a provider
 uv run mypy src/movedby       # the package ships py.typed
+uv run movedby desk tutorial/nvidia-jev.json   # the reading window on a shipped ledger; asks nothing
 uv run pytest -m live         # opt-in and paid: the planted `single` case on Jev, Kairos and Decisions; a judge without its key is skipped
 ```
 
 `tests/golden/` holds three planted cases about invented places and the 96 answers Jev and Decisions gave to every subset of them (betlab101, 2026-11-21); the golden test reproduces betlab101's numbers from those rows.
 
-Tested on Python 3.12, 3.13 and 3.14, and with the lowest versions `pyproject.toml` allows. `RELEASING.md` has the steps of a release.
+Tested on Python 3.12, 3.13 and 3.14, and with the lowest versions `pyproject.toml` allows. The window's tests run offscreen with the PySide6 that `uv sync` installs; without it they are skipped. `RELEASING.md` has the steps of a release.
 
 ## Licence and notice
 

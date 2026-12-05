@@ -98,6 +98,22 @@ def case(data: dict | None = None) -> Case:
     return Case(state, facts, QUESTIONS)
 
 
+def case_file(kind: str) -> dict:
+    """The case as a case file for `kind` ("jev" or "decisions"): what `movedby desk` opens.
+
+    The same state, facts, questions and plan as `run`, so the shipped ledger answers it and
+    nothing is left to ask. `tutorial/nvidia-jev.json` and `nvidia-decisions.json` are this,
+    written by `tools/case_files.py`; a test holds them to it.
+    """
+    c = case()
+    facts = [{"id": f.id, "path": list(f.path), **({"replace": f.removal.value} if isinstance(f.removal, Replace)
+                                                    else {})} for f in c.facts]
+    return {"judge": {"kind": kind}, "state": c.state, "facts": facts, "questions": c.questions,
+            "target": {"choice": TARGET.question, "option": TARGET.option},
+            "estimator": {"orders": {"pairs": ORDERS.pairs, "seed": ORDERS.seed}}, "line": 0.05,
+            "repeats": PAID_REPEATS, "budget": {"usd": 0.10}, "ledger": LEDGER.name}
+
+
 def rule(state: dict, questions: dict) -> dict:
     """A judge you can read, for the part that needs no key. Two pairs of twins on purpose."""
     news = " ".join(n["text"].lower() for n in state["news"])

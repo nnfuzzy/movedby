@@ -181,3 +181,13 @@ def caption(ex: Explanation) -> str:
         case _:
             return (f"No single fact clears the line of {r.line:.2f}, although the facts together move the "
                     f"answer by {move:.2f}. {what_set_the_line(ex)}")
+
+
+def floors_caption(ex: Explanation) -> str:
+    """The floors in words: how far the same request and the same facts in other orders moved the answer."""
+    f = ex.floors
+    again = ("The request was asked once." if len(f.repeats) < 2 else
+             f"The same request {len(f.repeats)} times: the answers lie within {f.repeat_spread:.2f}.")
+    orders = ("No other order was asked." if not f.shuffles else
+              f"The same facts in {len(f.shuffles)} other orders: the answer moves by up to {f.order_floor:.2f}.")
+    return f"{again} {orders} {what_set_the_line(ex)}"
