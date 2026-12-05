@@ -183,6 +183,21 @@ desk.show(TypeSafe(), gold.case(), gold.TARGET, gold.ORDERS, ledger=gold.LEDGER,
 - **A judge dearer than quoted.** After the first 20 calls a per-token judge's tokens per character are measured, and the rest is gated against what is left of the budget.
 - **A write that was cut off.** A last ledger line without its newline holds no row; it is skipped on reading and removed by the next write.
 
+### Stopping a paid run
+
+```python
+import threading
+from movedby.run import Stopped
+
+halt = threading.Event()    # set it from a timer, a signal handler, another thread
+result = explain(judge, case, P("against"), Exact(), ledger=ledger, line=0.05, pay=True, stop=halt.is_set)
+match result:
+    case Err(Stopped(written=written, left=left)):
+        print(f"{written} answers are in the ledger, {left} calls were not asked")
+```
+
+`stop` is asked before each call starts. Once it says yes, no further call starts, the calls on their way finish and are written, and the result is `Err(Stopped(written, left))`. Nothing that was asked is lost and nothing is asked twice: the next run asks exactly what was left, and its reading is that of a run nobody stopped. `stop` is asked from the thread that is about to make the call, so it has to be quick and safe to call from any thread.
+
 ## Rules it keeps (each one learned on a real judge)
 
 1. **One renderer, canonical bytes.** Every state is built by `render`; the request is sent as the exact bytes its cache key hashes, with JSON keys sorted. Key order alone moved Decisions by two points. With sorted keys, movedby rebuilt betlab101's requests byte for byte, and Decisions gave its stored answers back exactly.
