@@ -1,0 +1,157 @@
+{
+ "judge": {
+  "kind": "decisions"
+ },
+ "state": {
+  "asset": "NVIDIA (NVDA), a US stock",
+  "tape": "NVDA closed at $149.30 on 2026-11-25, 3.9% lower that day and 5.9% lower the day before. On 2026-11-23 it rose 31.5%, after falling 14.0% on 2026-11-20 to $125.53, its lowest close in this period. It is 30.7% below its close 20 sessions earlier and 37.6% below its high of $239.24 on 2026-10-06. Daily moves over the last 20 sessions were 3.7 times their usual size.",
+  "news": [
+   {
+    "date": "2026-11-25",
+    "text": "Nvidia shares fell 8% at the open, giving back more of Monday's rally."
+   },
+   {
+    "date": "2026-11-24",
+    "text": "Monday's rebound revived bets on at least two more Federal Reserve rate hikes; an Evercore strategist pointed to AI stress."
+   },
+   {
+    "date": "2026-11-24",
+    "text": "Huang is to testify before the Senate Banking Committee next week, and House members called for a public hearing."
+   },
+   {
+    "date": "2026-11-24",
+    "text": "Nvidia shares fell about 7% as the rally faded; Huang apologized to employees at a company-wide meeting and called his actions not acceptable."
+   },
+   {
+    "date": "2026-11-23",
+    "text": "Nvidia shares rose more than 30%, their best day since May 2003, adding nearly $1 trillion in market value."
+   },
+   {
+    "date": "2026-11-23",
+    "text": "The board reinstated Huang as CEO before its inquiries into his conduct had concluded, saying talks with senior US officials left it without a national security concern."
+   },
+   {
+    "date": "2026-11-17",
+    "text": "Nvidia guided fourth-quarter revenue to $130 billion, plus or minus 3%, assuming no data-center compute revenue from China."
+   },
+   {
+    "date": "2026-11-17",
+    "text": "Nvidia reported third-quarter revenue of $115.8 billion, up 103% from a year earlier, with $107.6 billion from data centers."
+   },
+   {
+    "date": "2026-11-12",
+    "text": "Reports tied the resignation to an affair with a woman suspected of being a Chinese spy, an executive of a firm suspected of smuggling Nvidia chips to China."
+   },
+   {
+    "date": "2026-11-12",
+    "text": "Jensen Huang resigned as Nvidia's president, CEO and board member; CFO Colette Kress became interim CEO."
+   }
+  ]
+ },
+ "facts": [
+  {
+   "id": "n10",
+   "path": [
+    "news",
+    0
+   ]
+  },
+  {
+   "id": "n9",
+   "path": [
+    "news",
+    1
+   ]
+  },
+  {
+   "id": "n8",
+   "path": [
+    "news",
+    2
+   ]
+  },
+  {
+   "id": "n7",
+   "path": [
+    "news",
+    3
+   ]
+  },
+  {
+   "id": "n6",
+   "path": [
+    "news",
+    4
+   ]
+  },
+  {
+   "id": "n5",
+   "path": [
+    "news",
+    5
+   ]
+  },
+  {
+   "id": "n4",
+   "path": [
+    "news",
+    6
+   ]
+  },
+  {
+   "id": "n3",
+   "path": [
+    "news",
+    7
+   ]
+  },
+  {
+   "id": "n2",
+   "path": [
+    "news",
+    8
+   ]
+  },
+  {
+   "id": "n1",
+   "path": [
+    "news",
+    9
+   ]
+  },
+  {
+   "id": "tape",
+   "path": [
+    "tape"
+   ],
+   "replace": "no price data given"
+  }
+ ],
+ "questions": {
+  "direction": {
+   "type": "choice",
+   "instructions": "Where does NVDA close on 2026-12-03, five trading days after the close in `tape`, compared with that close, given `news`?",
+   "criteria": {
+    "fall": "NVDA closes more than 3% lower",
+    "flat": "NVDA closes within 3% either way",
+    "rise": "NVDA closes more than 3% higher"
+   }
+  }
+ },
+ "target": {
+  "choice": "direction",
+  "option": "fall"
+ },
+ "estimator": {
+  "orders": {
+   "pairs": 10,
+   "seed": 20261126
+  }
+ },
+ "line": 0.05,
+ "repeats": 3,
+ "budget": {
+  "usd": 0.1
+ },
+ "ledger": "nvidia.ledger.jsonl"
+}

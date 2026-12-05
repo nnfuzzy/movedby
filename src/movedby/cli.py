@@ -3,6 +3,8 @@
     movedby plan CASE.json                 the quote: new calls, cached calls, the upper cost
     movedby run CASE.json [--pay] [--json] the explanation (a quote while calls are missing, without --pay)
     movedby control --judge jev [--pay]    the three planted cases and their gates; exit 1 on a failed gate
+    movedby desk CASE.json                 the case and its ledger in a window that reads and never asks
+                                           (needs the extra: pip install "movedby[desk]")
 """
 
 import argparse
@@ -36,7 +38,26 @@ def parser() -> argparse.ArgumentParser:
     control.add_argument("--model")
     control.add_argument("--pay", action="store_true")
     control.add_argument("--ledger", type=Path, default=Path("control.ledger.jsonl"))
+    desk = sub.add_parser("desk", help="a case file and its ledger in a window; reads, calls nothing")
+    desk.add_argument("case", type=Path)
     return p
+
+
+def run_desk(args) -> int:
+    """The reading desk on a case file. Qt is imported only here, and only for this command."""
+    match load(args.case):
+        case Err(bad):
+            print(problem_text(bad), file=sys.stderr)
+            return 1
+        case Ok(spec):
+            pass
+    try:
+        from movedby.desk import open_spec
+
+        return open_spec(spec)
+    except ImportError as missing:
+        print(f'the desk needs Qt and matplotlib ({missing}): pip install "movedby[desk]"', file=sys.stderr)
+        return 1
 
 
 def run_case(args, *, pay: bool) -> int:
@@ -116,6 +137,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_case(args, pay=args.pay)
         case "control":
             return run_control(args)
+        case "desk":
+            return run_desk(args)
     return 2
 
 
