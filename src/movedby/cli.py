@@ -4,6 +4,7 @@
     movedby run CASE.json [--pay] [--json] the explanation (a quote while calls are missing, without --pay)
     movedby control --judge jev [--pay]    the three planted cases and their gates; exit 1 on a failed gate
     movedby desk CASE.json                 the case and its ledger in a window that reads and never asks
+    movedby desk CASE.json --pay           the same window with the bill as a button; a click asks its calls
                                            (needs the extra: pip install "movedby[desk]")
 """
 
@@ -38,8 +39,9 @@ def parser() -> argparse.ArgumentParser:
     control.add_argument("--model")
     control.add_argument("--pay", action="store_true")
     control.add_argument("--ledger", type=Path, default=Path("control.ledger.jsonl"))
-    desk = sub.add_parser("desk", help="a case file and its ledger in a window; reads, calls nothing")
+    desk = sub.add_parser("desk", help="a case file and its ledger in a window; asks nothing without --pay and a click")
     desk.add_argument("case", type=Path)
+    desk.add_argument("--pay", action="store_true", help="show the bill as a button; a click asks its calls")
     return p
 
 
@@ -54,7 +56,7 @@ def run_desk(args) -> int:
     try:
         from movedby.desk import open_spec
 
-        return open_spec(spec)
+        return open_spec(spec, pay=args.pay)
     except ImportError as missing:
         print(f'the desk needs Qt and matplotlib ({missing}): pip install "movedby[desk]"', file=sys.stderr)
         return 1

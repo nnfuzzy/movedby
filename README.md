@@ -162,7 +162,7 @@ movedby desk tutorial/nvidia-jev.json    # the NVIDIA case from its shipped ledg
 
 One window over one case and its ledger, read from top to bottom: who was asked what and when, the bill, the floors, the chart, the facts, and the ledger's rows with the newest last. A switch moves between the options of a choice, so the same ledger is read for a fall, for no move and for a rise.
 
-The window reads. It has no button, and nothing in it can send a request or write the ledger: a view is `explain(..., pay=False)`. A ledger with answers missing shows the quote and no reading. Every number is the report's (`movedby.report.as_json`), and the chart is the library's own. The one picture the desk adds is the floors: the same request asked again and the same facts in other orders, as dots on the answer's scale, with the line as a band around the answer to every fact.
+Opened like this, the window reads. It has no button, and nothing in it can send a request or write the ledger: a view is `explain(..., pay=False)`. A ledger with answers missing shows the quote and no reading. Every number is the report's (`movedby.report.as_json`), and the chart is the library's own. The one picture the desk adds is the floors: the same request asked again and the same facts in other orders, as dots on the answer's scale, with the line as a band around the answer to every fact.
 
 A case built in Python opens the same way, with `explain`'s arguments and no `pay`:
 
@@ -172,6 +172,16 @@ from movedby import TypeSafe, desk
 
 desk.show(TypeSafe(), gold.case(), gold.TARGET, gold.ORDERS, ledger=gold.LEDGER, line=0.05)
 ```
+
+### The live sitting
+
+```bash
+movedby desk case.json --pay             # the same window, with the bill as a button
+```
+
+With `--pay` (or `desk.show(..., pay=True)`) the bill is also a button, and its label is the quote: `Pay: 179 calls, at most $0.0215`, or `Pay: 22 calls, no price known`. Opening the window still asks nothing. A click on that button is the only thing that starts a call. It asks what its label says, under the case's budget; a quote the budget does not allow shows the refusal and no button.
+
+While the run goes, the rows land in the ledger table, the floors gather their dots, and a counter says how many of how many. **Stop**, or closing the window, ends the run as `stop` does: no further call starts, the calls on their way are written, and the bill is quoted again for exactly what is left. Calls that failed stay rows with their error, and are asked again only by a click on a button that quotes them. There is no field for a key: keys are read from the environment, as everywhere in the library.
 
 `import movedby` and the other commands never load Qt. The extra installs `PySide6-Essentials`; without it `movedby desk` says which extra to install and `movedby.desk.model` still gives the window's content as plain values.
 
