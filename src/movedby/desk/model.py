@@ -14,7 +14,7 @@ from movedby.casefile import Spec
 from movedby.ledger import load
 from movedby.report import as_json, problem_text, quote_text
 from movedby.result import Err, Ok
-from movedby.run import Explanation, Quote, asks, explain, prepare, sense
+from movedby.run import Explanation, Quote, asks, explain, gate, prepare, sense
 from movedby.target import Choice, Target, named, value
 
 FACT_COLUMNS = ("fact", "value", "leave-one-out", "halves", "the reading", "what it says")
@@ -36,6 +36,8 @@ class View:
     explanation: Explanation | None = None
     report: dict | None = None  # `as_json`: every number the window shows
     problem: str | None = None  # why there is nothing to read
+    quote: Quote | None = None  # what is left to ask, when something is
+    refusal: str | None = None  # why the budget does not allow that quote
 
 
 def options(spec: Spec, targets: Sequence[Target] | None = None) -> tuple[Target, ...]:
@@ -51,27 +53,46 @@ def options(spec: Spec, targets: Sequence[Target] | None = None) -> tuple[Target
     return (spec.target,)
 
 
-def plan_rows(spec: Spec) -> tuple[tuple[Mapping, ...], int]:
-    """The ledger's rows that answer this plan, in the file's order, and how many rows the file has."""
-    match sense(spec.case, spec.estimator, spec.repeats, spec.shuffles), load(spec.ledger):
-        case Ok(estimator), Ok(rows):
+def plan_keys(spec: Spec) -> frozenset[str]:
+    """The keys of every request the plan makes: what tells the plan's rows from a shared ledger's others."""
+    match sense(spec.case, spec.estimator, spec.repeats, spec.shuffles):
+        case Ok(estimator):
             prepared = prepare(spec.judge, spec.case, asks(spec.case, estimator, spec.repeats, spec.shuffles))
-            keys = {k for _, _, k in prepared}
+            return frozenset(k for _, _, k in prepared)
+    return frozenset()
+
+
+def rows_of(spec: Spec, keys: frozenset[str]) -> tuple[tuple[Mapping, ...], int]:
+    """The ledger's rows with one of `keys`, in the file's order, and how many rows the file has."""
+    match load(spec.ledger):
+        case Ok(rows):
             return tuple(r for r in rows if r["key"] in keys), len(rows)
     return (), 0
 
 
-def read(spec: Spec, target: Target | None = None) -> View:
-    """The case as its ledger has it, for one target. Calls nothing and writes nothing."""
+def plan_rows(spec: Spec) -> tuple[tuple[Mapping, ...], int]:
+    """The ledger's rows that answer this plan, in the file's order, and how many rows the file has."""
+    return rows_of(spec, plan_keys(spec))
+
+
+def read(spec: Spec, target: Target | None = None, retry_failed: bool = False) -> View:
+    """The case as its ledger has it, for one target. Calls nothing and writes nothing.
+
+    With `retry_failed` the quote counts the calls that failed before as calls to ask again.
+    """
     target = spec.target if target is None else target
     result = explain(spec.judge, spec.case, target, spec.estimator, ledger=spec.ledger, line=spec.line,
                      budget=spec.budget, pay=False, repeats=spec.repeats, shuffles=spec.shuffles,
-                     monotone=spec.monotone, noise_sd=spec.noise_sd)
+                     monotone=spec.monotone, noise_sd=spec.noise_sd, retry_failed=retry_failed)
     title = named(target)
     match result:
         case Ok(Quote() as q):
             rows, of = plan_rows(spec)
-            return View(spec, target, title, quote_text(q), q.calls, rows, of)
+            refusal = None
+            match gate(q, spec.budget, spec.judge):
+                case Err(over):
+                    refusal = problem_text(over)
+            return View(spec, target, title, quote_text(q), q.calls, rows, of, quote=q, refusal=refusal)
         case Ok(Explanation() as ex):
             rows, of = plan_rows(spec)
             return View(spec, target, title, quote_text(ex.quote), 0, rows, of, ex, as_json(ex, spec.case))
@@ -79,6 +100,26 @@ def read(spec: Spec, target: Target | None = None) -> View:
             rows, of = plan_rows(spec)
             return View(spec, target, title, "", 0, rows, of, problem=problem_text(problem))
     raise AssertionError(result)  # a Result is one of the two
+
+
+def landed(spec: Spec, target: Target, rows: Sequence[Mapping]) -> tuple[tuple[float, ...], tuple[float, ...]]:
+    """The floors so far: the answers to the full state as sent, and its answers in other orders.
+
+    These are the dots a run shows while it is going. The floors themselves, and the line,
+    are the library's, once every answer is in.
+    """
+    everyone = set(spec.case.players)
+    repeats: list[float] = []
+    orders: list[float] = []
+    for row in rows:
+        if row.get("error") is not None or set(row.get("coalition", ())) != everyone:
+            continue
+        match decode(row.get("answers")):
+            case Ok(answers):
+                match value(target, answers):
+                    case Ok(x):
+                        (repeats if row.get("shuffle") is None else orders).append(x)
+    return tuple(repeats), tuple(orders)
 
 
 def days(rows: Sequence[Mapping]) -> str:
@@ -154,10 +195,13 @@ def answer(target: Target, row: Mapping) -> str:
     return ""
 
 
+def ledger_row(spec: Spec, target: Target, row: Mapping) -> tuple[str, ...]:
+    """One ledger row as the words of its table cells."""
+    return (str(row.get("at", "")), str(row.get("model") or ""), kept(row.get("coalition", ()), spec.case.players),
+            "as sent" if row.get("shuffle") is None else f"order {row['shuffle']}", str(row.get("repeat", 0)),
+            answer(target, row), str(row.get("ms", "")), str(row.get("error") or ""))
+
+
 def ledger(view: View) -> tuple[tuple[str, ...], ...]:
     """The plan's rows as the ledger has them, newest last."""
-    players = view.spec.case.players
-    return tuple((str(r.get("at", "")), str(r.get("model") or ""), kept(r.get("coalition", ()), players),
-                  "as sent" if r.get("shuffle") is None else f"order {r['shuffle']}", str(r.get("repeat", 0)),
-                  answer(view.target, r), str(r.get("ms", "")), str(r.get("error") or ""))
-                 for r in view.rows)
+    return tuple(ledger_row(view.spec, view.target, r) for r in view.rows)

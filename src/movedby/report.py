@@ -35,6 +35,13 @@ def money(usd: float | None) -> str:
     return f"${usd:.4f}" if usd < 1 else f"${usd:.2f}"
 
 
+def pay_text(q: Quote) -> str:
+    """The quote as the label of a pay button: what a click asks, and what it costs at most."""
+    calls = "1 call" if q.calls == 1 else f"{q.calls} calls"
+    cost = "no price known" if q.upper_usd is None else f"at most {money(q.upper_usd)}"
+    return f"Pay: {calls}, {cost}"
+
+
 def quote_text(q: Quote) -> str:
     parts = [f"{q.calls} new calls", f"{q.cached} cached"]
     if q.skipped_failed:
