@@ -234,7 +234,7 @@ fall: p(fall) is the judge's number, not a forecast we stand behind.
    meaning? In production, would you shuffle, average over orders, or not use it for attribution?
 3. The tape is -0.07 for Jev and +0.26 for Decisions. Which reading goes on a page, and with what caveat?
 4. Twenty orders left n1 at +0.19 / +0.05, and the report marks it unsettled. Pay about 200 more calls
-   (2 cents) to settle it, or leave the mark?
+   (under a cent) to settle it, or leave the mark?
 5. On Dec 3 the outcome scores the forecast, not the explanation. What would it take to say a judge
    "leaned on the right news"? How many such cases?
 """)

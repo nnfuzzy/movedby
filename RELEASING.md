@@ -79,7 +79,7 @@ No API token is created or stored: GitHub proves to PyPI which workflow is askin
    (`tools/readme_figure.py`, `tools/desk_picture.py`; the commands are in the README under
    "Development"). The README is the page on PyPI and cannot be changed for a version.
 2. `uv run pytest && uv run mypy src/movedby`, and once with a key,
-   `uv run pytest -m live` (paid: about 0.3 US cents for Jev and Decisions, 16 calls on
+   `uv run pytest -m live` (paid: under 0.3 US cents for Jev and Decisions, 16 calls on
    Kairos).
 3. Push to the public repository's main branch. CI must be green there.
 4. Rehearse: in the public repository, run the workflow "Release" by hand with the

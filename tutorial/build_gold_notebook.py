@@ -37,7 +37,7 @@ itself? We explain **p(rise)**, the rally.
 
 **How this notebook runs.** Every answer the judges gave is in `gold.ledger.jsonl`. Nothing here calls a
 provider or needs a key. Jev and Decisions were asked on Friday 4 December, two days after the case was
-taken: 550 calls, none failed, about 4.6 US cents. Kairos was asked on Sunday 6 December: 62 calls,
+taken: 550 calls, none failed, about 2.3 US cents. Kairos was asked on Sunday 6 December: 62 calls,
 none failed, no price known. Part 9 waits for the close of 10 December.
 
 Everything said about a judge below is about **this case, asked on that day, with the floors printed

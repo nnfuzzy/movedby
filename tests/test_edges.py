@@ -1,7 +1,6 @@
 """Branches and boundaries a mutation run on 2026-11-28 found untested: each mutation named here survived."""
 
 import json
-import math
 
 import httpx
 import pytest
@@ -300,6 +299,13 @@ def test_control_stops_at_the_first_refusal(tmp_path, capsys, monkeypatch):
     assert not (tmp_path / "c.jsonl").exists()
 
 
-def test_the_controls_budget_is_five_cents_a_case():
+def test_the_controls_budget_is_five_cents_a_case(tmp_path):
+    from movedby.controls import planted
+    from movedby.estimators import Exact
+    from movedby.run import explain
+    from movedby.target import P
+
     assert Budget(usd=0.05) == CONTROL_BUDGET
-    assert math.isclose(16 * TypeSafe().price.per_call, 0.00192)
+    q = explain(TypeSafe(), planted()["single"].case, P("yes"), Exact(), ledger=tmp_path / "c.jsonl", line=0.05,
+                budget=CONTROL_BUDGET, repeats=1, shuffles=0).value
+    assert q.calls == 16 and q.upper_usd < 0.001  # a planted case is quoted far under its five cents

@@ -184,11 +184,11 @@ desk.show(TypeSafe(), gold.case(), gold.TARGET, gold.ORDERS, ledger=gold.LEDGER,
 movedby desk case.json --pay             # the same window, with the bill as a button
 ```
 
-![The same case opened to pay on a ledger that holds 60 of its 177 answers: the bill reads 117 new calls, 60 cached, and the button under it reads Pay: 117 calls, at most $0.0140; there is no reading yet, and the ledger's rows end with the last answer that is in](https://raw.githubusercontent.com/nnfuzzy/movedby/main/docs/desk-pay.png)
+![The same case opened to pay on a ledger that holds 60 of its 177 answers: the bill reads 117 new calls, 60 cached, and the button under it reads Pay: 117 calls, at most $0.0043; there is no reading yet, and the ledger's rows end with the last answer that is in](https://raw.githubusercontent.com/nnfuzzy/movedby/main/docs/desk-pay.png)
 
 This picture is the same script on a copy of the shipped ledger cut to its first 60 answers. Nothing was asked or clicked to draw it.
 
-With `--pay` (or `desk.show(..., pay=True)`) the bill is also a button, and its label is the quote: `Pay: 179 calls, at most $0.0215`, or `Pay: 22 calls, no price known`. Opening the window still asks nothing. A click on that button is the only thing that starts a call. It asks what its label says, under the case's budget; a quote the budget does not allow shows the refusal and no button.
+With `--pay` (or `desk.show(..., pay=True)`) the bill is also a button, and its label is the quote: `Pay: 179 calls, at most $0.0055`, or `Pay: 22 calls, no price known`. Opening the window still asks nothing. A click on that button is the only thing that starts a call. It asks what its label says, under the case's budget; a quote the budget does not allow shows the refusal and no button.
 
 While the run goes, the rows land in the ledger table, the floors gather their dots, and a counter says how many of how many. **Stop**, or closing the window, ends the run as `stop` does: no further call starts, the calls on their way are written, and the bill is quoted again for exactly what is left. Calls that failed stay rows with their error, and are asked again only by a click on a button that quotes them. There is no field for a key: keys are read from the environment, as everywhere in the library.
 
@@ -266,7 +266,7 @@ The three judges on p(NVDA closes more than 3% lower), from the two ledgers:
 
 ### A second case: gold, taken on the day
 
-`tutorial/gold.ipynb` (with `tutorial/gold.py`) is a case taken on 2026-12-02. Gold had fallen by a third since its record in January, and every bank's year-end target stood above the price. The question is where gold closes on 2026-12-10, the day after the Fed decides: more than 3% lower, within 3%, or more than 3% higher. The notebook explains p(rise). Jev and Decisions were asked on 2026-12-04 (550 calls, about 4.6 US cents), Kairos on 2026-12-06 (62 calls under a call cap, each fact left out); every answer is in `tutorial/gold.ledger.jsonl`, so it runs without a key.
+`tutorial/gold.ipynb` (with `tutorial/gold.py`) is a case taken on 2026-12-02. Gold had fallen by a third since its record in January, and every bank's year-end target stood above the price. The question is where gold closes on 2026-12-10, the day after the Fed decides: more than 3% lower, within 3%, or more than 3% higher. The notebook explains p(rise). Jev and Decisions were asked on 2026-12-04 (550 calls, about 2.3 US cents), Kairos on 2026-12-06 (62 calls under a call cap, each fact left out); every answer is in `tutorial/gold.ledger.jsonl`, so it runs without a key.
 
 ```bash
 uv run --group tutorial jupyter lab tutorial/gold.ipynb
