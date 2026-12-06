@@ -503,6 +503,10 @@ def explain(judge: Judge, case: Case, target: Target, estimator: Estimator, *, l
     match validate(case):
         case Err() as bad_case:
             return bad_case
+    limit = getattr(judge, "max_questions", None)  # a judge may take a limited number in one request
+    if limit is not None and len(case.questions) > limit:
+        return Err(BadCase((f"{judge.name} takes at most {limit} questions in a request, and this case asks "
+                            f"{len(case.questions)}",)))
     match sense(case, estimator, repeats, shuffles):
         case Ok(estimator):
             pass

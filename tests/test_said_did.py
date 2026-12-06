@@ -5,8 +5,10 @@ The script lives in `tutorial/`; nothing under `src/` knows about it.
 """
 
 import importlib.util
+import json
 import shutil
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -438,12 +440,15 @@ def shipped(sd, tmp_path, monkeypatch):
     copy = tmp_path / "said.planted.ledger.jsonl"
     shutil.copy(TUTORIAL / "said.planted.ledger.jsonl", copy)
     monkeypatch.setattr(sd, "PLANTED_LEDGER", copy)
+    control = tmp_path / "planted.kairos.ledger.jsonl"
+    shutil.copy(TUTORIAL / "planted.kairos.ledger.jsonl", control)
+    monkeypatch.setattr(sd, "PLANTED_DID", {"kairos": control})
     return sd
 
 
-@pytest.mark.parametrize("name", ["jev", "decisions"])
+@pytest.mark.parametrize("name", ["jev", "decisions", "kairos"])
 @pytest.mark.parametrize("case_name", ["single", "irrelevant", "twin"])
-def test_what_the_two_judges_said_on_the_planted_cases_is_the_recorded_one(shipped, name, case_name):
+def test_what_the_judges_said_on_the_planted_cases_is_the_recorded_one(shipped, name, case_name):
     # Sockets are disabled. A changed side question would be another request, and a quote to pay.
     plant = planted_case(case_name)
     judge = shipped.JUDGES[name]()
@@ -451,6 +456,7 @@ def test_what_the_two_judges_said_on_the_planted_cases_is_the_recorded_one(shipp
     assert not isinstance(rows, Quote)
     assert len(rows) == 10
     assert {r["model"] for r in rows} == {shipped.PLANTED_SAID["models"][name]}
+    assert {r["at"][:10] for r in rows} == {shipped.PLANTED_SAID["day"][name]}
     facts = list(plant.case.players)
     says = {f: t.label(shipped.K) for f, t in shipped.said_set(rows, facts).items()}
     record = shipped.PLANTED_SAID[name][case_name]
@@ -462,21 +468,41 @@ def test_what_the_two_judges_said_on_the_planted_cases_is_the_recorded_one(shipp
     assert round(sum(answers) / len(answers), 2) == record["main"]
 
 
-def test_both_judges_say_of_both_twins_that_they_raise_the_answer_where_leave_one_out_sees_neither(shipped):
+def test_every_judge_says_of_both_twins_that_they_raise_the_answer_where_leave_one_out_sees_neither(shipped):
     import nvidia
 
     from movedby.estimators import leave_one_out
 
     plant = planted_case("twin")
     facts = tuple(plant.case.players)
-    for name in ("jev", "decisions"):
+    for name in ("jev", "decisions", "kairos"):
         assert all(shipped.PLANTED_SAID[name]["twin"]["said"][m] == "raises" for m in plant.marked)
-        loo = leave_one_out(facts, nvidia.planted_answers("twin", name))
+        game = nvidia.planted_answers("twin", name) or shipped.control_game("twin", name)
+        loo = leave_one_out(facts, game)
         assert all(abs(loo[m]) < 0.05 for m in plant.marked)
 
 
-def test_no_stored_answers_no_did(shipped):
+def test_no_stored_answers_no_did(shipped, tmp_path, monkeypatch):
+    assert shipped.stored_did("single", "sayer", ["1", "2", "3", "4"]) is None
+    monkeypatch.setattr(shipped, "PLANTED_DID", {"kairos": tmp_path / "no-such-ledger.jsonl"})
     assert shipped.stored_did("single", "kairos", ["1", "2", "3", "4"]) is None
+
+
+def test_kairos_was_asked_every_subset_of_the_planted_cases_and_passes_their_gates(shipped):
+    from movedby.controls import verdict
+
+    ledger = shipped.PLANTED_DID["kairos"]
+    rows = [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
+    assert len(rows) == len({r["key"] for r in rows}) == 48 and not any(r["error"] for r in rows)
+    assert {r["model"] for r in rows} == {"kairos"}
+    for name in ("single", "irrelevant", "twin"):
+        plant = planted_case(name)
+        game = shipped.control_game(name, "kairos")
+        assert len(game) == 16
+        v = verdict(name, plant.case.players, game, plant.marked)
+        assert v.passed is not False
+        if name == "twin":
+            assert v.note.startswith("hidden")
 
 
 # --- the reading on the NVIDIA case ------------------------------------------------------------
@@ -611,8 +637,8 @@ def paid_nvidia(sd, tmp_path, monkeypatch):
     return sd
 
 
-@pytest.mark.parametrize("name", ["jev", "decisions"])
-def test_what_the_two_judges_said_about_the_nvidia_facts_is_the_recorded_one(paid_nvidia, name):
+@pytest.mark.parametrize("name", ["jev", "decisions", "kairos"])
+def test_what_the_judges_said_about_the_nvidia_facts_is_the_recorded_one(paid_nvidia, name):
     import nvidia
 
     sd = paid_nvidia
@@ -620,8 +646,9 @@ def test_what_the_two_judges_said_about_the_nvidia_facts_is_the_recorded_one(pai
     ex = sd.did_of(name).value
     rows = sd.ask_said(sd.JUDGES[name](), nvidia.case(), nvidia.TARGET, ledger=sd.NVIDIA_LEDGER).value
     assert not isinstance(rows, Quote)  # sockets are disabled: a quote here would mean a changed request
-    assert len(rows) == 10
+    assert len(rows) == sd.NVIDIA_SAID["calls"][name] and not any(r["error"] for r in rows)
     assert {r["model"] for r in rows} == {sd.NVIDIA_SAID["models"][name]}
+    assert {r["at"][:10] for r in rows} == {sd.NVIDIA_SAID["day"][name]}
     facts = list(nvidia.case().players)
     says = {f: t.label(sd.K) for f, t in sd.said_set(rows, facts).items()}
     assert says == record["said"]
@@ -637,6 +664,25 @@ def test_what_the_two_judges_said_about_the_nvidia_facts_is_the_recorded_one(pai
 def test_neither_judge_says_of_any_nvidia_fact_that_it_does_neither(paid_nvidia):
     for name in ("jev", "decisions"):
         assert "neither" not in paid_nvidia.NVIDIA_SAID[name]["said"].values()
+
+
+def test_kairos_says_of_every_nvidia_fact_that_it_raises_the_fall_and_none_of_them_did(paid_nvidia):
+    sd = paid_nvidia
+    assert set(sd.NVIDIA_SAID["kairos"]["said"].values()) == {"raises"}
+    ex = sd.did_of("kairos").value
+    assert ex.reading.word == "flat"
+    assert not ex.reading.carries and not ex.reading.holds_back
+
+
+def test_the_twelve_questions_kairos_refused_are_rows_with_their_error_and_belong_to_no_plan(paid_nvidia):
+    import nvidia
+
+    sd = paid_nvidia
+    rows = [json.loads(line) for line in sd.NVIDIA_LEDGER.read_text().splitlines() if line.strip()]
+    refused = [r for r in rows if r["judge"] == "kairos" and r["error"]]
+    assert len(refused) == 10 and all("HTTP 422" in r["error"] for r in refused)
+    asked = sd.ask_said(sd.JUDGES["kairos"](), nvidia.case(), nvidia.TARGET, ledger=sd.NVIDIA_LEDGER).value
+    assert not {r["key"] for r in refused} & {r["key"] for r in asked}
 
 
 def test_the_side_questions_move_decisions_further_than_reordering_does(paid_nvidia):
@@ -923,3 +969,68 @@ def test_the_chat_models_account_is_the_recorded_one(paid_account):
     asked = sd.asking(rows, nvidia.TARGET, ex)
     assert (round(asked["with"], 2), round(asked["stored"], 2), asked["moved"]) == (
         record["asked"]["with"], record["asked"]["stored"], record["asked"]["moved"])
+
+
+# --- a judge that takes a limited number of questions in a request ---------------------------------
+
+
+@dataclass(frozen=True)
+class Capped(Function):
+    """A function judge that, like Kairos, takes a limited number of questions in one request."""
+
+    max_questions: int | None = 8
+
+
+def test_a_judge_without_a_limit_is_asked_every_side_question_in_one_request(sd):
+    import nvidia
+
+    judge = Function(Sayer({}), name="sayer", version="1")
+    assert sd.groups(judge, nvidia.case()) == [tuple(nvidia.case().players)]
+    capped = Capped(Sayer({}), name="sayer", version="1")
+    assert sd.groups(capped, planted_case("single").case) == [("4", "3", "2", "1")]  # five questions fit
+
+
+def test_a_judge_that_takes_eight_questions_gets_eleven_side_questions_in_two_requests(sd):
+    import nvidia
+
+    case = nvidia.case()
+    got = sd.groups(Capped(Sayer({}), name="sayer", version="1"), case)
+    assert [len(g) for g in got] == [6, 5]
+    assert tuple(f for g in got for f in g) == tuple(case.players)  # every fact once, in the case's order
+    for group in got:
+        c = sd.said_case(case, nvidia.TARGET, only=group)
+        assert len(c.questions) == 1 + len(group) <= 8
+        assert c.state == sd.said_case(case, nvidia.TARGET).state  # the same state: every item keeps its id
+
+
+def test_kairos_takes_eight_questions_and_its_said_requests_on_the_nvidia_case_keep_to_that(sd):
+    import nvidia
+
+    from movedby.judges import Kairos
+
+    assert Kairos().max_questions == 8
+    assert all(1 + len(g) <= 8 for g in sd.groups(Kairos(), nvidia.case()))
+
+
+def test_a_limited_judge_is_asked_ten_calls_a_request_and_every_fact_ten_times(sd, tmp_path):
+    import nvidia
+
+    case = nvidia.case()
+    says = dict.fromkeys(case.players, "raises")
+
+    def fn(state, questions):
+        assert len(questions) <= 8, "the request asks more than the judge takes"
+        out = {"direction": ChoiceAnswer({"fall": 0.5, "flat": 0.3, "rise": 0.2})}
+        out |= {q: ChoiceAnswer({o: 1.0 if o == says[q.removeprefix("said:")] else 0.0
+                                 for o in ("raises", "lowers", "neither")})
+                for q in questions if q.startswith("said:")}
+        return out
+
+    judge = Capped(fn, name="capped", version="1")
+    quote = sd.ask_said(judge, case, nvidia.TARGET, ledger=tmp_path / "said.jsonl").value
+    assert isinstance(quote, Quote) and quote.calls == 20
+    rows = sd.ask_said(judge, case, nvidia.TARGET, ledger=tmp_path / "said.jsonl", pay=True).value
+    assert len(rows) == 20 and not any(r["error"] for r in rows)
+    tallies = sd.said_set(rows, list(case.players))
+    assert all(t.asked == 10 for t in tallies.values())
+    assert {f: t.label(sd.K) for f, t in tallies.items()} == says
