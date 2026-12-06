@@ -37,6 +37,7 @@ from movedby.case import BadCase, Case, story_problems, validate
 from movedby.estimators import Attribution, Estimator, Stories, attribute, noise_factor, plan
 from movedby.floor import Floors, floors
 from movedby.judges.base import (
+    TOKENS_PER_CHAR,  # noqa: F401  (the default a quote counts with; read from here by callers)
     AskError,
     Judge,
     Malformed,
@@ -53,7 +54,6 @@ from movedby.result import Err, Ok, Result
 from movedby.target import Choice, P, Target, named, value
 
 FIRST = 20  # calls asked before a per-token price is re-measured and the rest re-quoted
-TOKENS_PER_CHAR = 0.5  # deliberately high, so a first quote is an upper bound
 REPEATS = 5  # of the full state: four degrees of freedom for the noise (three left the line far too low)
 SEEDS = 1000  # seeds tried for distinct orders before giving up (a two-item list has one other order)
 
@@ -210,14 +210,21 @@ def tokens_of(row: Mapping) -> float:
     return numbers(row.get("usage")).get("input_tokens", 0)
 
 
-def upper(judge: Judge, requests: Sequence[Mapping],
-          tokens_per_char: float = TOKENS_PER_CHAR) -> float | None:
-    """The most `requests` can cost, per call or per token at `tokens_per_char`; None with no known price."""
+def upper(judge: Judge, requests: Sequence[Mapping], tokens_per_char: float | None = None) -> float | None:
+    """The most `requests` can cost, per call or per token; None with no known price.
+
+    A per-token judge is counted by its price's bound: so many tokens with every call and so
+    many for each character. `tokens_per_char` is a ratio measured on billed calls instead; it
+    already holds what a call bills on top of its characters, so it stands in for the whole bound.
+    """
     price = judge.price
     if price.per_call is not None:
         return price.per_call * len(requests)
     if price.per_input_token is not None:
-        return price.per_input_token * tokens_per_char * sum(chars(r) for r in requests)
+        size = sum(chars(r) for r in requests)
+        if tokens_per_char is not None:
+            return price.per_input_token * tokens_per_char * size
+        return price.per_input_token * (price.tokens_per_call * len(requests) + price.tokens_per_char * size)
     return None
 
 
@@ -384,7 +391,7 @@ def spend(judge: Judge, pending: Sequence[Prepared], ledger: Path, budget: Budge
         case Err(detail):
             return Err(LedgerTrouble(detail))
     used = per_token * sum(tokens_of(r) for r in fresh)  # rejected answers were billed too
-    ratio = measured(first, fresh) or TOKENS_PER_CHAR
+    ratio = measured(first, fresh)  # None when no call reported tokens: the price's own bound again
     requote = Quote(len(rest), 0, 0, upper(judge, [r for _, r, _ in rest], ratio))
     left = None if budget.usd is None else budget.usd - used
     match gate(requote, Budget(left, None), judge):

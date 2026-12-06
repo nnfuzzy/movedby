@@ -22,6 +22,7 @@ from movedby.run import Budget, Quote
 from movedby.target import P
 
 TUTORIAL = Path(__file__).parent.parent / "tutorial"
+SAID_CALLS = 40  # ten of the NVIDIA sitting and ten of each planted case
 
 
 @pytest.fixture(scope="module")
@@ -1034,3 +1035,25 @@ def test_a_limited_judge_is_asked_ten_calls_a_request_and_every_fact_ten_times(s
     tallies = sd.said_set(rows, list(case.players))
     assert all(t.asked == 10 for t in tallies.values())
     assert {f: t.label(sd.K) for f, t in tallies.items()} == says
+
+
+# --- the quote of a said request ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["jev", "decisions"])
+def test_no_said_call_was_billed_more_than_its_quote(sd, name):
+    """Requests with a side question per fact are the largest the tutorial sends: the bound holds there too."""
+    from movedby.ledger import load
+    from movedby.run import prepare, tokens_of, upper
+
+    judge = sd.JUDGES[name]()
+    sittings = [(sd.nvidia.case(), sd.nvidia.TARGET, sd.NVIDIA_LEDGER)]
+    sittings += [(plant.case, P("yes"), sd.PLANTED_LEDGER) for plant in sd.planted().values()]
+    seen = 0
+    for case, target, ledger in sittings:
+        c = sd.said_case(case, target)
+        rows = {r["key"]: r for r in load(ledger).value if r.get("error") is None}
+        for _, request, k in prepare(judge, c, sd.full_asks(c)):
+            assert judge.price.per_input_token * tokens_of(rows[k]) <= upper(judge, [request])
+            seen += 1
+    assert seen == SAID_CALLS

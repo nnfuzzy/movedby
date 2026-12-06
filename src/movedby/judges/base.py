@@ -63,12 +63,23 @@ class Served:
     usage: Mapping
 
 
+TOKENS_PER_CHAR = 0.5  # high for a judge that bills its characters alone (Decisions: 0.27 to 0.37)
+
+
 @dataclass(frozen=True, slots=True)
 class Price:
-    """What a call costs in USD: per call, per input token, or not known (both None)."""
+    """What a call costs in USD: per call, per input token, or not known (both None).
+
+    A per-token judge is quoted before it is asked, from the size of its requests: at most
+    `tokens_per_call` tokens with every call and `tokens_per_char` for each character of the
+    request. The two are a bound, not a measurement. A judge whose billed calls are known to
+    go over the default states its own.
+    """
 
     per_call: float | None = None
     per_input_token: float | None = None
+    tokens_per_call: float = 0.0
+    tokens_per_char: float = TOKENS_PER_CHAR
 
     @property
     def known(self) -> bool:
