@@ -37,8 +37,8 @@ itself? We explain **p(rise)**, the rally.
 
 **How this notebook runs.** Every answer the judges gave is in `gold.ledger.jsonl`. Nothing here calls a
 provider or needs a key. Jev and Decisions were asked on Friday 4 December, two days after the case was
-taken: 550 calls, none failed, about 4.6 US cents. Kairos was not asked in this sitting, so its rows
-print "not paid yet". Part 9 waits for the close of 10 December.
+taken: 550 calls, none failed, about 4.6 US cents. Kairos was asked on Sunday 6 December: 62 calls,
+none failed, no price known. Part 9 waits for the close of 10 December.
 
 Everything said about a judge below is about **this case, asked on that day, with the floors printed
 beside it.** It is one case and no rate.
@@ -195,8 +195,8 @@ md("""
 - **Kairos gets less.** It has no price we know of, so it is held to a cap in calls and asked
   leave-one-out only. After part 2 you know what that cannot see.
 
-Jev and Decisions were paid on 4 December with the first two lines below. The third asks Kairos, with
-its key in your environment:
+Jev and Decisions were paid on 4 December with the first two lines below, Kairos on 6 December with
+the third:
 
 ```
 python tutorial/gold.py --judge jev --pay
@@ -204,7 +204,7 @@ python tutorial/gold.py --judge decisions --pay
 python tutorial/gold.py --judge kairos --pay
 ```
 
-A second start asks only what has no answer yet. With the shipped ledger the first two ask nothing.
+A second start asks only what has no answer yet. With the shipped ledger all three ask nothing.
 """)
 
 md("""
@@ -229,16 +229,19 @@ gold.overview("live")          # p(rise): the rally
 """)
 code("""
 P = gold.RECORD["paid"]
-jev, dec = live["jev"].value, live["decisions"].value
+jev, dec, kai = live["jev"].value, live["decisions"].value, live["kairos"].value
 assert (round(jev.attribution.none, 2), round(jev.attribution.full, 2)) == P["jev"]["rise"]["ends"]
 assert tuple(k for k, _ in jev.reading.carries) == P["jev"]["rise"]["carries"] == ("hormuz",)
 assert dec.reading.word == P["decisions"]["rise"]["word"] == "saturated"
+assert (round(kai.attribution.none, 2), round(kai.attribution.full, 2)) == P["kairos"]["rise"]["ends"]
+assert tuple(k for k, _ in kai.reading.holds_back) == P["kairos"]["rise"]["holds_back"]
 bars(jev, c)
 """)
 md("""
 **Read.** The numbers are p(rise), a close more than 3% higher on 10 December.
 
-- **Neither judge buys the rally.** Jev gives it 0.25. Decisions gives it 0.00, five times out of five.
+- **No judge puts the rally first.** Jev gives it 0.25, Kairos 0.27. Decisions gives it 0.00, five times
+  out of five.
 - **Jev moved, and the fact it names is not a bank.** It goes from 0.03 with no fact to 0.25 with all
   eleven. Order alone moves its answer by 0.10, so the line is 0.10, and one fact clears it:
   `hormuz`, +0.12 (0.125 before rounding). The three bank items come to +0.06 (`ubs-nov`), +0.02 (`ubs-dec`) and -0.01
@@ -246,6 +249,12 @@ md("""
 - **Decisions reads `saturated`.** Its answer for a rise is at zero with no fact and at zero with every
   fact. There is nothing to attribute. "What moved the rally" has no answer for a judge that never left
   the floor, and the reading says so instead of printing eleven small bars.
+
+- **Kairos starts high and the news takes it down.** With no fact it gives the rally 0.42, with all
+  eleven 0.27. It was asked leave-one-out only (part 4), so each of its numbers is one fact taken out,
+  and a story told three times could hide from it (part 2). One item carries its rally: UBS's cut target
+  (+0.06). Two hold it back: the rate odds (-0.10) and the central banks' buying (-0.07). Its floors
+  are small: the same request gave 0.27 four times and 0.26 once, five other orders 0.25 to 0.29.
 
 A judge that is sure about one option can still be undecided about the others. So ask about the option
 it is undecided on: the same answers from the ledger, another target, no call.
@@ -273,6 +282,12 @@ md("""
 - **The tape is worth a second look.** A price that fell on 14 of 20 sessions makes Jev's fall *less*
   likely and its rise more likely. On this case Jev reads the fallen price as room for a rebound, not
   as a trend.
+- **Kairos puts the fall first: 0.64**, up from 0.25 with no fact. The rate odds (+0.17), the central
+  banks' buying (+0.09) and Hormuz (+0.08) raise it. UBS's cut target lowers it (-0.07).
+- **The same two items, the other sign.** Compare like with like, each fact left out alone. Hormuz
+  lowers Jev's fall by 0.18 and raises Kairos's by 0.08. The central banks' buying lowers Jev's fall by
+  0.09 and raises Kairos's by 0.09. Two judges, one state, and the same items counted in opposite
+  directions: on this case.
 
 **Your note from part 1.** Did you expect a bank item? Or the Fed? For Jev's rally it was a strait.
 
@@ -295,7 +310,7 @@ for name, result in voices.items():
     print()
 """)
 code("""
-for name in ("jev", "decisions"):
+for name in JUDGES:
     story = voices[name].value
     print(f"{name}: the banks together {story.attribution.values[gold.BANKS]:+.2f}, line {story.reading.line:.2f}")
     assert gold.near(story.attribution.values[gold.BANKS], P[name]["banks"])
@@ -312,6 +327,9 @@ md("""
   sampled orders of part 5 had 0.10. A number is held to the line of the plan that made it, never to
   another plan's.
 - **Decisions: 0.00 for every story.** Still at the floor.
+- **Kairos: the banks together +0.06**, at its line of 0.05. That is the newest UBS item alone (+0.06
+  in part 5); the two older bank items add nothing to it. The four Fed items as one story hold its
+  rally back by 0.18, more than any single one of them (the rate odds, -0.10).
 
 A *cut* target is two messages at once: a forecast above the price, and a downgrade. Part 8 shows which
 of the two Jev heard four weeks earlier.
@@ -347,7 +365,7 @@ for name, judge in JUDGES.items():
             print(f"{name:<10} {dose:<18} not paid yet")
 """)
 code("""
-for name in ("jev", "decisions"):
+for name in JUDGES:
     for dose in gold.DOSES:
         ex = gold.run(JUDGES[name], f"the dial: {dose}").value
         assert (round(ex.attribution.full, 2), ex.reading.word) == P[name]["dial"][dose]
@@ -366,6 +384,10 @@ out. `with it` is the dose.
   Jev on this case, close to no news. That is Wednesday morning's puzzle in one number.
 - **Decisions: 0.00, 0.02, 0.00.** Even a raised target with the advice to buy leaves its rally at
   0.02.
+- **Kairos names the published cut and neither planted dose.** As published: 0.20 to 0.27, over its
+  line. Slashed below the price: 0.20 to 0.18, `flat`. Raised: 0.20 to 0.31, and not named, for the
+  reason Jev's raised dose is not: with the raised target in the state its answer runs from 0.33 to
+  0.50 over five other orders, an order floor of 0.19.
 
 So Jev hears a bank that says something new, in either direction, and barely hears one that repeats
 itself. Two planted doses on one item of one case: a reading, not a law.
@@ -398,7 +420,7 @@ print(gold.load("back")["outcome"])
 code("""
 for option in ("fall", "flat", "rise"):
     said = {name: gold.run(JUDGES[name], "four weeks earlier", target=Choice("direction", option)).value
-            for name in ("jev", "decisions")}
+            for name in JUDGES}
     row = "   ".join(f"{name} {ex.attribution.full:.2f}" for name, ex in said.items())
     print(f"p({option}) on 5 November:  {row}")
     assert all(round(ex.attribution.full, 2) == P[name]["back"][option] for name, ex in said.items())
@@ -407,8 +429,11 @@ code("""
 gold.overview("four weeks earlier", target=gold.FALL)
 """)
 md("""
-**Read.** Gold then fell 6.1%. On 5 November both judges had "within 3%" as their first choice: Jev
-with 0.52, Decisions with 0.92. Jev left 0.36 for the fall. Decisions left 0.07.
+**Read.** Gold then fell 6.1%. On 5 November Jev and Decisions had "within 3%" as their first choice:
+Jev with 0.52, Decisions with 0.92. Jev left 0.36 for the fall. Decisions left 0.07. Kairos had the
+fall first, with 0.56. With no fact at all it already gave the fall 0.31, where the other two gave it
+0.01 and 0.02; what the six facts added is 0.25. Two clear its line: the rate odds raise the fall
+(+0.16) and the tape lowers it (-0.07). Kairos was asked each fact left out, not every coalition.
 
 With six facts, Jev and Decisions were asked **every** coalition: 64 requests, exact Shapley values, no
 sampling. For Jev's fall three facts carry: Goldman's cut (+0.28), the rate odds (+0.19) and the Fed's
@@ -435,6 +460,8 @@ md("""
   facts. This once they pointed away from what happened.
 - **Decisions' loss went from 0.96 to 0.87.** Almost sure of "within 3%", it had little to lose or gain
   from any single item, and the reading is `below the order floor`.
+- **Kairos's loss went from 0.48 to 0.19**, and one item lowered it past the line: the rate odds
+  (-0.16). It starts lower than the other two because its answer with no fact is not near zero.
 
 A fact can move a judge a long way and move it the wrong way. One settled case, chosen afterwards, says
 nothing about a judge's skill. The mean over many cases does.
@@ -446,10 +473,10 @@ attribution of a loss is about the outcome as much as about the judge.
 md("""
 ## Stop here: what this case taught
 
-**About the two judges, on this case, asked on 2026-12-04.**
+**About the three judges, on this case: Jev and Decisions asked on 2026-12-04, Kairos on 2026-12-06.**
 
-1. **The banks did not move the answer.** Three forecasts above the price are worth +0.12 together on
-   Jev's 0.25 for a rally, under the line, and nothing on Decisions.
+1. **The banks did not move the answer much.** Three forecasts above the price are worth +0.12 together
+   on Jev's 0.25 for a rally, under the line; nothing on Decisions; +0.06 on Kairos's 0.27, at its line.
 2. **A cut target is two messages.** Still above the price, and lower than before. On 5 November Jev
    took Goldman's cut as its strongest push towards a fall.
 3. **Jev hears a bank that says something new.** Slashed: 0.21 to 0.06. Raised: 0.21 to 0.49. Cut but
@@ -457,25 +484,30 @@ md("""
 4. **Decisions rules the rally out and cannot settle the rest.** 0.00 for a rise whatever it is given;
    for a fall, 0.12 to 0.84 by the order of the same eleven facts.
 5. **For Jev the fallen price speaks for a rebound**, not for a trend.
+6. **Kairos puts the fall first on both days**: 0.64 for 10 December, 0.56 on the settled case. The
+   rate odds are its largest item both times. It was read by leave-one-out only, and it counts the
+   strait and the central banks' buying towards a fall where Jev counts both against one.
 
 **About the method.**
 
-6. **News repeats itself, and leave-one-out is blind to it.** Three items that each suffice get zero
+7. **News repeats itself, and leave-one-out is blind to it.** Three items that each suffice get zero
    each. Use sampled orders, or leave the story out at once.
-7. **Explain the option the judge is undecided about.** `saturated` is a finding, and the same ledger
+8. **Explain the option the judge is undecided about.** `saturated` is a finding, and the same ledger
    answers another target for nothing.
-8. **A number is held to the line of its own plan.** 0.10 for the sampled orders, 0.15 for the stories,
+9. **A number is held to the line of its own plan.** 0.10 for the sampled orders, 0.15 for the stories,
    0.31 and 0.08 for two doses of one item.
-9. **"Removed" has a rule.** Deleted, and replaced by the opposite, are different questions.
-10. **The plan is data.** Every request is known before the first call, parts share what they can, and
+10. **"Removed" has a rule.** Deleted, and replaced by the opposite, are different questions.
+11. **The plan is data.** Every request is known before the first call, parts share what they can, and
     the published dose cost nothing.
-11. **A case written afterwards is an exercise, and one case carries no rate.**
+12. **A case written afterwards is an exercise, and one case carries no rate.**
 
-**What this notebook does not show.** Whether either judge is right about 10 December. Whether the same
+**What this notebook does not show.** Whether any judge is right about 10 December. Whether the same
 holds on another day or another asset. What happens inside a model: a vendor can change the model
-behind a name, and the ledger rows carry the served id (`jev-1.14.0`, `gpt-6-luna`) and the time. And
-the news is in our own words, checked against news pages and one dealer's weekly review, not against
-the banks' own notes.
+behind a name, and the ledger rows carry the served id (`jev-1.14.0`, `gpt-6-luna`, `kairos`) and the
+time. Kairos is documented with a return template for 15 minutes, 1 hour and 4 hours; the question here
+is ours, over six trading days, so its readings are of this question and not of that template. It was
+asked two days after the other two, with the same state. And the news is in our own words, checked
+against news pages and one dealer's weekly review, not against the banks' own notes.
 
 **Sparring questions.**
 
