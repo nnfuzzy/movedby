@@ -5,6 +5,7 @@
 ```bash
 pip install movedby            # or: uv add movedby
 pip install "movedby[plot]"    # with the two charts
+pip install "movedby[desk]"    # with the window: read a ledger, or pay for one and watch it fill
 ```
 
 Python 3.12 or newer. Two dependencies: httpx and numpy.
@@ -156,11 +157,15 @@ A case file is trusted input: a `function` judge names a Python module, and load
 ## The desk
 
 ```bash
-pip install "movedby[desk]"              # PySide6 and matplotlib; in the repository now, on PyPI from 0.2.0
+pip install "movedby[desk]"              # PySide6 and matplotlib
 movedby desk tutorial/nvidia-jev.json    # the NVIDIA case from its shipped ledger: no key, nothing asked
 ```
 
 One window over one case and its ledger, read from top to bottom: who was asked what and when, the bill, the floors, the chart, the facts, and the ledger's rows with the newest last. A switch moves between the options of a choice, so the same ledger is read for a fall, for no move and for a rise.
+
+![The desk on the NVIDIA case, read from top to bottom: who was asked, the bill with nothing left to pay, the floors as dots inside a band, the chart with three facts in the accent, the table of facts and the ledger's last rows](https://raw.githubusercontent.com/nnfuzzy/movedby/main/docs/desk.png)
+
+The picture is the whole page of the command above, drawn without a screen from the tutorial's shipped ledger by `tools/desk_picture.py`, with no key.
 
 Opened like this, the window reads. It has no button, and nothing in it can send a request or write the ledger: a view is `explain(..., pay=False)`. A ledger with answers missing shows the quote and no reading. Every number is the report's (`movedby.report.as_json`), and the chart is the library's own. The one picture the desk adds is the floors: the same request asked again and the same facts in other orders, as dots on the answer's scale, with the line as a band around the answer to every fact.
 
@@ -178,6 +183,10 @@ desk.show(TypeSafe(), gold.case(), gold.TARGET, gold.ORDERS, ledger=gold.LEDGER,
 ```bash
 movedby desk case.json --pay             # the same window, with the bill as a button
 ```
+
+![The same case opened to pay on a ledger that holds 60 of its 177 answers: the bill reads 117 new calls, 60 cached, and the button under it reads Pay: 117 calls, at most $0.0140; there is no reading yet, and the ledger's rows end with the last answer that is in](https://raw.githubusercontent.com/nnfuzzy/movedby/main/docs/desk-pay.png)
+
+This picture is the same script on a copy of the shipped ledger cut to its first 60 answers. Nothing was asked or clicked to draw it.
 
 With `--pay` (or `desk.show(..., pay=True)`) the bill is also a button, and its label is the quote: `Pay: 179 calls, at most $0.0215`, or `Pay: 22 calls, no price known`. Opening the window still asks nothing. A click on that button is the only thing that starts a call. It asks what its label says, under the case's budget; a quote the budget does not allow shows the refusal and no button.
 
@@ -320,6 +329,8 @@ uv sync
 uv run pytest                 # sockets disabled: no test can call a provider
 uv run mypy src/movedby       # the package ships py.typed
 uv run movedby desk tutorial/nvidia-jev.json   # the reading window on a shipped ledger; asks nothing
+uv run python tools/desk_picture.py docs/desk.png                   # the README's picture of the desk, rebuilt
+uv run python tools/desk_picture.py docs/desk-pay.png nvidia jev 60 # and the one with the bill as a button
 uv run pytest -m live         # opt-in and paid: the planted `single` case on Jev, Kairos and Decisions; a judge without its key is skipped
 ```
 

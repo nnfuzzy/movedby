@@ -423,3 +423,35 @@ def test_the_forming_strip_has_the_dots_and_no_line_yet():
     words = " ".join(" ".join(t.get_text().split()) for t in fig.texts)
     assert "2 answers to the same request and 1 in another order so far" in words
     assert "The line is drawn when every answer is in." in words
+
+
+def test_the_readmes_pay_picture_says_what_the_window_says(tmp_path, app):
+    """`docs/desk-pay.png` is the NVIDIA case opened to pay on its first 60 answers; the README quotes its bill."""
+    import importlib.util
+    from pathlib import Path
+
+    from desk_cases import shipped
+
+    root = Path(__file__).parent.parent
+    found = importlib.util.spec_from_file_location("desk_picture_for_the_test", root / "tools" / "desk_picture.py")
+    assert found is not None and found.loader is not None
+    tool = importlib.util.module_from_spec(found)
+    found.loader.exec_module(tool)
+
+    whole = shipped("nvidia", "jev", tmp_path)
+    spec = replace(whole, ledger=tool.first(whole.ledger, "jev", 60))
+    w = Desk(spec, pay=True)
+    try:
+        assert w.pay_button is not None
+        assert w.pay_button.text() == "Pay: 117 calls, at most $0.0140"
+        assert w.bill.text() == "117 new calls, 60 cached; at most $0.0140"
+        assert w.view.explanation is None
+        assert w.ledger.rowCount() == 60
+    finally:
+        w.close()
+    assert spec.judge.asked == []  # opening the window to pay asks nothing
+    readme = " ".join((root / "README.md").read_text().split())
+    assert "holds 60 of its 177 answers" in readme
+    assert "the bill reads 117 new calls, 60 cached" in readme
+    assert "Pay: 117 calls, at most $0.0140" in readme
+    assert (root / "docs" / "desk.png").exists() and (root / "docs" / "desk-pay.png").exists()
