@@ -337,6 +337,73 @@ def test_a_saved_fetch_edited_to_keep_a_blocked_item_does_not_load(tmp_path):
             raise AssertionError(other)
 
 
+# --- the provider's own entry is kept, and the count is held -------------------------------------------------------
+
+
+def test_the_saved_fetch_keeps_every_item_as_the_provider_gave_it(tmp_path):
+    got = fetched()
+    assert got.items[0].raw == SERPER["news"][0] and got.items[1].raw["position"] == 2
+    saved = json.loads(news.dump(got))
+    assert saved["items"][0]["raw"] == SERPER["news"][0]
+    path = tmp_path / "bridge.fetch.json"
+    path.write_text(news.dump(got))
+    assert news.load(path).value == got and news.dump(news.load(path).value) == path.read_text()
+    sent = canonical(news.state(got))
+    assert "position" not in sent and "link" not in sent  # what only the provider's entry has never reaches a judge
+
+
+@pytest.mark.parametrize("provider", ["serper", "tavily", "firecrawl", "hn"])
+def test_every_providers_entry_is_kept_whole(provider):
+    name = {"serper": "news", "tavily": "results", "firecrawl": "news", "hn": "hits"}[provider]
+    holder = ANSWERS[provider]["data"] if provider == "firecrawl" else ANSWERS[provider]
+    items = sources.parse(provider, ANSWERS[provider], NOW).value
+    assert items[0].raw == holder[name][0]
+
+
+def test_a_saved_fetch_from_before_the_entries_were_kept_still_loads(tmp_path):
+    saved = json.loads(news.dump(fetched()))
+    del saved["returned"]
+    for item in saved["items"]:
+        del item["raw"]
+    path = tmp_path / "old.fetch.json"
+    path.write_text(json.dumps(saved))
+    old = news.load(path).value
+    assert old.returned is None and all(i.raw is None for i in old.items)
+    assert canonical(news.state(old)) == canonical(news.state(fetched()))  # and gives the same state
+
+
+def test_an_entry_kept_in_a_saved_fetch_has_to_be_an_object(tmp_path):
+    saved = json.loads(news.dump(fetched()))
+    saved["items"][0]["raw"] = "a sentence"
+    path = tmp_path / "x.json"
+    path.write_text(json.dumps(saved))
+    match news.load(path):
+        case Err(reason):
+            assert "item 1" in reason and "raw" in reason
+        case other:
+            raise AssertionError(other)
+
+
+def test_a_provider_that_returns_more_than_was_asked_is_cut_to_the_count_and_the_fetch_says_so(monkeypatch):
+    monkeypatch.setenv("SERPER_API_KEY", "test-serper")
+    got = sources.fetch("serper", "Hallerbruck bridge", "2026-11-25", "2026-12-06", 2, client=client_for(HOSTS, []),
+                        now=NOW).value
+    assert len(got.items) == 2 and got.returned == 4  # the answer held four items with a link
+    assert [i.title for i in got.items] == [e["title"] for e in SERPER["news"][:2]]  # the first ones, in its order
+    assert "serper returned 4 items for a count of 2" in news.table(got)
+    whole = sources.fetch("serper", "Hallerbruck bridge", "2026-11-25", "2026-12-06", 8, client=client_for(HOSTS, []),
+                          now=NOW).value
+    assert (len(whole.items), whole.returned) == (4, 4) and "returned" not in news.table(whole)
+
+
+def test_an_answer_whose_items_have_no_snippet_field_gives_items_with_an_empty_one():
+    # Serper's news answer to a one-word query on 2026-12-06 had title, link, date, source and imageUrl, and no snippet.
+    bare = {"news": [{"title": "Hallerbruck approves its bridge", "link": "https://tagblatt.example/a",
+                      "date": "1 day ago", "source": "Tagblatt", "imageUrl": "https://tagblatt.example/a.jpg"}]}
+    (item,) = sources.parse("serper", bare, NOW).value
+    assert item.snippet == "" and news.for_state(item)["snippet"] == ""
+
+
 # --- into a case file, and out again with the same bytes (C4) ---------------------------------------------------
 
 CASE = {
