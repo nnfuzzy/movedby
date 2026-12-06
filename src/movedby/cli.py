@@ -3,6 +3,8 @@
     movedby plan CASE.json                 the quote: new calls, cached calls, the upper cost
     movedby run CASE.json [--pay] [--json] the explanation (a quote while calls are missing, without --pay)
     movedby control --judge jev [--pay]    the three planted cases and their gates; exit 1 on a failed gate
+    movedby compare CASE.json [--floors]   the case put to Jev, Kairos and Decisions side by side: one call a
+                                           judge, or with --floors the same request again and in other orders
     movedby desk CASE.json                 the case and its ledger in a window that reads and never asks
     movedby desk CASE.json --pay           the same window with the bill as a button; a click asks its calls
                                            (needs the extra: pip install "movedby[desk]")
@@ -17,10 +19,17 @@ from movedby.casefile import load
 from movedby.controls import CASES, planted, verdict
 from movedby.estimators import Exact
 from movedby.judges import Decisions, Judge, Kairos, TypeSafe
+from movedby.play import model as play
 from movedby.report import as_json, problem_text, quote_text, text, verdict_text
 from movedby.result import Err, Ok
 from movedby.run import Budget, Explanation, NoAccess, Quote, explain
 from movedby.target import P
+
+VENDORS: dict[str, type[TypeSafe | Kairos | Decisions]] = {
+    "jev": TypeSafe,
+    "kairos": Kairos,
+    "decisions": Decisions,
+}
 
 
 def parser() -> argparse.ArgumentParser:
@@ -39,6 +48,15 @@ def parser() -> argparse.ArgumentParser:
     control.add_argument("--model")
     control.add_argument("--pay", action="store_true")
     control.add_argument("--ledger", type=Path, default=Path("control.ledger.jsonl"))
+    compare = sub.add_parser("compare", help="a case file put to several judges side by side; names no fact")
+    compare.add_argument("case", type=Path)
+    compare.add_argument("--judges", default=",".join(VENDORS), help="comma-separated, of: " + ", ".join(VENDORS))
+    compare.add_argument("--floors", action="store_true",
+                         help="also the same request again and the same facts in other orders")
+    compare.add_argument("--pay", action="store_true", help="ask the calls the quotes name")
+    compare.add_argument("--json", action="store_true")
+    compare.add_argument("--workers", type=int, default=8)
+    compare.add_argument("--retry-failed", action="store_true")
     desk = sub.add_parser("desk", help="a case file and its ledger in a window; asks nothing without --pay and a click")
     desk.add_argument("case", type=Path)
     desk.add_argument("--pay", action="store_true", help="show the bill as a button; a click asks its calls")
@@ -60,6 +78,30 @@ def run_desk(args) -> int:
     except ImportError as missing:
         print(f'the desk needs Qt and matplotlib ({missing}): pip install "movedby[desk]"', file=sys.stderr)
         return 1
+
+
+def run_compare(args) -> int:
+    """The case's state and question put to the judges named. A judge's trouble is its row; exit 1 if one has any."""
+    names = [n.strip() for n in args.judges.split(",") if n.strip()]
+    unknown = [n for n in names if n not in VENDORS]
+    if unknown or not names:
+        print(f"--judges takes a comma-separated list of: {', '.join(VENDORS)}", file=sys.stderr)
+        return 2
+    match load(args.case):
+        case Err(bad):
+            print(problem_text(bad), file=sys.stderr)
+            return 1
+        case Ok(spec):
+            pass
+    # The case's own judge keeps what the file says of it (a model, a version); the others are the defaults.
+    judges: list[Judge] = [spec.judge if spec.judge.name == n else VENDORS[n]() for n in names]
+    rows = play.compare(judges, spec.case, spec.target, ledger=spec.ledger, budget=spec.budget, pay=args.pay,
+                        floors=args.floors, repeats=spec.repeats, shuffles=spec.shuffles, workers=args.workers,
+                        retry_failed=args.retry_failed)
+    print(play.as_json(rows) if args.json else play.table(rows, spec.target))
+    if not args.pay and not args.json and any(r.quote.calls for r in rows):
+        print("nothing was asked: add --pay to ask")
+    return 1 if any(r.problem for r in rows) else 0
 
 
 def run_case(args, *, pay: bool) -> int:
@@ -139,6 +181,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_case(args, pay=args.pay)
         case "control":
             return run_control(args)
+        case "compare":
+            return run_compare(args)
         case "desk":
             return run_desk(args)
     return 2

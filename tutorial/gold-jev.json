@@ -1,0 +1,157 @@
+{
+ "judge": {
+  "kind": "jev"
+ },
+ "state": {
+  "asset": "Gold, the spot price in US dollars per ounce (XAU/USD)",
+  "tape": "Gold (XAU/USD) closed at $3,617.17 on 2026-12-01, 0.4% lower that day and 0.6% lower the session before. It fell on 14 of the last 20 sessions and rose on 6; the largest move was 4.0% lower on 2026-11-20. Its lowest close in those sessions was $3,520.57 on 2026-11-20. It is 7.7% below its close 20 sessions earlier and 22.4% below its close of $4,658.59 on 2026-08-25.",
+  "news": [
+   {
+    "date": "2026-12-02",
+    "text": "UBS cut its end-2026 gold target to $4,250 from $4,500, kept $5,000 for end-2027 and advised buying gradually on dips below $4,000."
+   },
+   {
+    "date": "2026-12-01",
+    "text": "The US ISM manufacturing index for November came in at 55.4 against 55.0 expected, its eleventh month of expansion in a row."
+   },
+   {
+    "date": "2026-12-01",
+    "text": "Futures put the chance of a quarter-point Fed rate increase at the December 8-9 meeting at about 91% and of a half-point increase at about 9%."
+   },
+   {
+    "date": "2026-12-01",
+    "text": "Oil rose nearly 5%, with WTI at $86.40, after reports that tankers had hit mines in the Strait of Hormuz."
+   },
+   {
+    "date": "2026-11-30",
+    "text": "The dollar index reached 104.59, its highest in 20 months, after gaining 2.4% in November; the 10-year real yield stood at 2.78%."
+   },
+   {
+    "date": "2026-11-24",
+    "text": "Speculators' net long position in gold futures fell to 101,411 contracts, the smallest since May."
+   },
+   {
+    "date": "2026-11-18",
+    "text": "UBS lowered its end-2026 gold target to $4,500, kept $5,000 for end-2027 and said it expects support near $3,800 to hold."
+   },
+   {
+    "date": "2026-11-18",
+    "text": "Fed Governor Christopher Waller said a half-point rate increase may be necessary."
+   },
+   {
+    "date": "2026-11-05",
+    "text": "Goldman Sachs cut its end-2026 gold target to $4,150 from $4,650."
+   },
+   {
+    "date": "2026-11-03",
+    "text": "Central banks bought 321 tonnes of gold from July to September, 42% more than a year earlier, the World Gold Council reported."
+   }
+  ]
+ },
+ "facts": [
+  {
+   "id": "ubs-dec",
+   "path": [
+    "news",
+    0
+   ]
+  },
+  {
+   "id": "ism",
+   "path": [
+    "news",
+    1
+   ]
+  },
+  {
+   "id": "odds",
+   "path": [
+    "news",
+    2
+   ]
+  },
+  {
+   "id": "hormuz",
+   "path": [
+    "news",
+    3
+   ]
+  },
+  {
+   "id": "dollar",
+   "path": [
+    "news",
+    4
+   ]
+  },
+  {
+   "id": "specs",
+   "path": [
+    "news",
+    5
+   ]
+  },
+  {
+   "id": "ubs-nov",
+   "path": [
+    "news",
+    6
+   ]
+  },
+  {
+   "id": "waller",
+   "path": [
+    "news",
+    7
+   ]
+  },
+  {
+   "id": "goldman",
+   "path": [
+    "news",
+    8
+   ]
+  },
+  {
+   "id": "central-banks",
+   "path": [
+    "news",
+    9
+   ]
+  },
+  {
+   "id": "tape",
+   "path": [
+    "tape"
+   ],
+   "replace": "no price data given"
+  }
+ ],
+ "questions": {
+  "direction": {
+   "type": "choice",
+   "instructions": "Where does gold (XAU/USD) close on 2026-12-10, seven trading days after the close in `tape`, compared with that close, given `news`?",
+   "criteria": {
+    "fall": "Gold closes more than 3% lower",
+    "flat": "Gold closes within 3% either way",
+    "rise": "Gold closes more than 3% higher"
+   }
+  }
+ },
+ "target": {
+  "choice": "direction",
+  "option": "rise"
+ },
+ "estimator": {
+  "orders": {
+   "pairs": 10,
+   "seed": 20261202
+  }
+ },
+ "line": 0.05,
+ "repeats": 5,
+ "budget": {
+  "usd": 0.25
+ },
+ "ledger": "gold.ledger.jsonl"
+}
