@@ -46,17 +46,31 @@ PLAN = 32 + (REPEATS - 1) + 5
 
 
 class Slow:
-    """An additive judge that takes a moment, counts its calls, and can fail some of them once."""
+    """An additive judge that takes a moment, counts its calls, and can fail some of them once.
+
+    `hold(after, until)` makes every call past the first `after` wait for `until()`. A test that has
+    to catch a run under way holds it there, so it does not depend on how fast the machine is.
+    """
 
     def __init__(self, seconds: float = 0.02, fail: frozenset[int] = frozenset()):
         self.lock = threading.Lock()
         self.count, self.seconds, self.fail = 0, seconds, fail
+        self.after, self.until = None, None
         self.judge = Function(self.answer, name="additive", version="1")
+
+    def hold(self, after: int, until) -> None:
+        self.after, self.until = after, until
+
+    def free(self) -> None:
+        self.after, self.until = None, None
 
     def answer(self, state, questions):
         with self.lock:
             self.count += 1
             mine = self.count
+        end = time.monotonic() + 20
+        while self.after is not None and mine > self.after and not self.until() and time.monotonic() < end:
+            time.sleep(0.002)
         time.sleep(self.seconds)
         if mine in self.fail:
             raise RuntimeError("provider down")
@@ -195,9 +209,13 @@ def test_a_cap_below_the_plan_shows_the_refusal_and_offers_no_button(tmp_path, a
 def test_the_click_pays_the_plan_and_the_reading_is_a_headless_runs(sitting, tmp_path, app):
     slow, spec, w = sitting
     seen, counted, notes, stale = set(), set(), set(), []
+    looked = threading.Event()
+    slow.hold(8, looked.is_set)
 
     def watch():
         seen.add(w.ledger.rowCount())
+        if w.running and w.ledger.rowCount() >= 5:
+            looked.set()
         counted.add(w.counter.text())
         if w.running:
             notes.add(w.note.text())
@@ -229,11 +247,14 @@ def test_the_click_pays_the_plan_and_the_reading_is_a_headless_runs(sitting, tmp
 def test_the_floors_form_while_the_answers_land(sitting, app):
     slow, spec, w = sitting
     sizes = set()
+    formed = threading.Event()
+    slow.hold(PLAN - 5, formed.is_set)
 
     def watch():
         if w.strip is not None and w.running:
             fig = w.strip.figure
             sizes.add(sum(len(c.get_offsets()) for c in fig.axes[0].collections))
+            formed.set()
 
     w.pay_button.click()
     pump(app, lambda: not w.running, each=watch)
@@ -246,6 +267,7 @@ def test_the_floors_form_while_the_answers_land(sitting, app):
 
 def test_stop_keeps_what_was_asked_and_quotes_what_is_left(sitting, app):
     slow, spec, w = sitting
+    slow.hold(8, lambda: w.halt.is_set())
     w.pay_button.click()
     pump(app, lambda: w.ledger.rowCount() >= 5)
     assert [b.text() for b in buttons(w)] == ["Stop"]
@@ -262,6 +284,7 @@ def test_stop_keeps_what_was_asked_and_quotes_what_is_left(sitting, app):
     app.processEvents()
     assert slow.count == asked  # nothing goes on without a click
 
+    slow.free()
     w.pay_button.click()
     pump(app, lambda: not w.running)
     assert slow.count == PLAN  # paying again brings the total to exactly the plan
@@ -274,6 +297,7 @@ def test_closing_the_window_mid_run_leaves_the_same_state_as_stop(tmp_path, app)
     slow = Slow()
     spec = spec_of(slow.judge, tmp_path / "l.jsonl")
     w = Desk(spec, pay=True, workers=4)
+    slow.hold(8, lambda: w.halt.is_set())
     w.pay_button.click()
     pump(app, lambda: w.ledger.rowCount() >= 5)
     w.close()
@@ -423,3 +447,35 @@ def test_the_forming_strip_has_the_dots_and_no_line_yet():
     words = " ".join(" ".join(t.get_text().split()) for t in fig.texts)
     assert "2 answers to the same request and 1 in another order so far" in words
     assert "The line is drawn when every answer is in." in words
+
+
+def test_the_readmes_pay_picture_says_what_the_window_says(tmp_path, app):
+    """`docs/desk-pay.png` is the NVIDIA case opened to pay on its first 60 answers; the README quotes its bill."""
+    import importlib.util
+    from pathlib import Path
+
+    from desk_cases import shipped
+
+    root = Path(__file__).parent.parent
+    found = importlib.util.spec_from_file_location("desk_picture_for_the_test", root / "tools" / "desk_picture.py")
+    assert found is not None and found.loader is not None
+    tool = importlib.util.module_from_spec(found)
+    found.loader.exec_module(tool)
+
+    whole = shipped("nvidia", "jev", tmp_path)
+    spec = replace(whole, ledger=tool.first(whole.ledger, "jev", 60))
+    w = Desk(spec, pay=True)
+    try:
+        assert w.pay_button is not None
+        assert w.pay_button.text() == "Pay: 117 calls, at most $0.0140"
+        assert w.bill.text() == "117 new calls, 60 cached; at most $0.0140"
+        assert w.view.explanation is None
+        assert w.ledger.rowCount() == 60
+    finally:
+        w.close()
+    assert spec.judge.asked == []  # opening the window to pay asks nothing
+    readme = " ".join((root / "README.md").read_text().split())
+    assert "holds 60 of its 177 answers" in readme
+    assert "the bill reads 117 new calls, 60 cached" in readme
+    assert "Pay: 117 calls, at most $0.0140" in readme
+    assert (root / "docs" / "desk.png").exists() and (root / "docs" / "desk-pay.png").exists()
