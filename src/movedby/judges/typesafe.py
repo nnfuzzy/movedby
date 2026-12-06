@@ -25,7 +25,10 @@ from movedby.judges.base import (
 )
 from movedby.result import Err, Ok, Result
 
-PRICE = Price(per_call=0.00012)  # the betlab101 pilot: about 0.012 US cents a call
+# TypeSafe's models page, read 2026-12-06: jev-1.14.0 costs USD 0.042 per million input tokens and
+# output tokens are free. Until 0.2.0 this was a flat 0.012 US cents a call, the betlab101 pilot's
+# average for its own, longer states; on the tutorial's states that was three to four times too much.
+PRICE = Price(per_input_token=0.042 / 1_000_000)
 
 
 @dataclass(frozen=True)

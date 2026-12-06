@@ -382,3 +382,24 @@ def test_a_function_that_raises_is_a_failed_call_not_a_crash():
 def test_requests_of_different_judges_have_different_keys():
     keys = {key(j.request(STATE, QUESTIONS)) for j in (TypeSafe(), Decisions(), Function(lambda s, q: {}))}
     assert len(keys) == 3
+
+
+def test_jev_is_priced_per_input_token_as_typesafe_bills_it():
+    # TypeSafe's models page, read 2026-12-06: USD 0.042 per million input tokens, output free.
+    price = TypeSafe().price
+    assert price.per_call is None
+    assert price.per_input_token == pytest.approx(0.042 / 1_000_000)
+
+
+def test_the_shipped_nvidia_answers_of_jev_cost_what_their_tokens_cost():
+    import json
+    from pathlib import Path
+
+    from movedby.run import cost
+
+    ledger = Path(__file__).parent.parent / "tutorial" / "nvidia.ledger.jsonl"
+    rows = [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
+    mine = [r for r in rows if r["judge"] == "jev"]
+    tokens, usd = cost(TypeSafe(), mine)
+    assert (len(mine), tokens) == (177, 137_754)
+    assert usd == pytest.approx(137_754 * 0.042 / 1_000_000)  # about 0.6 US cents, not 2.1

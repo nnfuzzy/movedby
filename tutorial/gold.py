@@ -72,7 +72,7 @@ RECORD: dict = {
                    "the dial: planted: raised": 10, "the dial: planted: slashed": 10, "four weeks earlier": 17},
     },
     "total": {"jev": 275, "decisions": 275, "kairos": 62},
-    # What Jev and Decisions answered on 2026-12-04 (550 calls, none failed, about 4.6 US cents by
+    # What Jev and Decisions answered on 2026-12-04 (550 calls, none failed, about 2.3 US cents by
     # token counts; every answer is in the ledger), and what Kairos answered on 2026-12-06 (62 calls
     # under a call cap, none failed, no price known). `ends` are no fact and every fact; `full` in
     # the dial is the state with the item at that dose.
