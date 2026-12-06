@@ -14,7 +14,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from movedby.answers import Answers
-from movedby.judges.base import AskError, Price, Served, Transport
+from movedby.judges.base import AskError, Limits, Price, Served, Transport
 from movedby.result import Err, Ok, Result
 
 FREE = Price(per_call=0.0)
@@ -26,6 +26,7 @@ class Function:
     name: str = "function"
     price: Price = FREE
     version: str | None = None
+    limits: Limits | None = None  # what one request may hold, when the thing behind the function states it
     instance: str = field(default_factory=lambda: uuid.uuid4().hex[:12], init=False, repr=False,
                           compare=False)
 

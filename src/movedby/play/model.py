@@ -25,6 +25,7 @@ from movedby.case import Case, validate
 from movedby.estimators import LeaveOneOut
 from movedby.floor import Floors
 from movedby.judges import Judge
+from movedby.judges import cannot as breaks
 from movedby.ledger import answered, failed, load, todo
 from movedby.report import problem_text, quote_text
 from movedby.result import Err, Ok
@@ -79,47 +80,16 @@ class Row:
 # --- what a judge can take ----------------------------------------------------------------------------
 
 
-@dataclass(frozen=True, slots=True)
-class Limits:
-    """What one request may hold, as the vendor's pages said on 2026-12-06. None: no limit is stated."""
-
-    questions: int | None
-    options: tuple[int, int] | None  # of a choice
-    levels: tuple[int, int] | None  # of a score
-
-
-LIMITS = {
-    "jev": Limits(questions=None, options=(1, 255), levels=(1, 10)),  # docs.typesafe.ai, the primitives
-    "kairos": Limits(questions=8, options=(2, 26), levels=(2, 10)),  # minara.cloud/docs/system-one, Kairos V4
-    "decisions": Limits(questions=400, options=None, levels=(2, 10)),  # OpenAI's Decisions guide
-}
 TITLES = {"jev": "Jev", "kairos": "Kairos", "decisions": "Decisions"}
 
 
 def cannot(judge: Judge, questions: Mapping) -> str | None:
     """The stated limit of `judge` that `questions` break, in words; None when there is none.
 
-    Counts only. A request that is too long in tokens cannot be seen from here and comes back
-    as the provider's own refusal.
+    The limits are the judge's own (`judge.limits`), and the check is the library's
+    (`movedby.judges.cannot`), which `explain` uses too. Here the judge is named as the table names it.
     """
-    limits = LIMITS.get(judge.name)
-    if limits is None:
-        return None
-    who = TITLES[judge.name]
-    if limits.questions is not None and len(questions) > limits.questions:
-        return f"{who} takes at most {limits.questions} questions in one request; this case asks {len(questions)}"
-    for name, q in questions.items():
-        criteria = q.get("criteria") if isinstance(q, Mapping) else None
-        match q.get("type") if isinstance(q, Mapping) else None:
-            case "choice" if limits.options is not None and isinstance(criteria, Mapping):
-                low, high = limits.options
-                if not low <= len(criteria) <= high:
-                    return f"{who} takes {low} to {high} options in a choice; `{name}` has {len(criteria)}"
-            case "score" if limits.levels is not None and isinstance(criteria, Sequence):
-                low, high = limits.levels
-                if not low <= len(criteria) <= high:
-                    return f"{who} takes {low} to {high} levels in a score; `{name}` has {len(criteria)}"
-    return None
+    return breaks(judge, questions, who=TITLES.get(judge.name))
 
 
 # --- asking -----------------------------------------------------------------------------------------

@@ -7,6 +7,7 @@
 `movedby.play.sources` (the four providers) are plain values and load neither Qt nor matplotlib.
 """
 
-from movedby.play.model import Limits, Row, as_json, cannot, compare, table
+from movedby.judges import Limits
+from movedby.play.model import Row, as_json, cannot, compare, table
 
 __all__ = ["Limits", "Row", "as_json", "cannot", "compare", "table"]

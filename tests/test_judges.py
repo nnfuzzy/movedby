@@ -403,3 +403,41 @@ def test_the_shipped_nvidia_answers_of_jev_cost_what_their_tokens_cost():
     tokens, usd = cost(TypeSafe(), mine)
     assert (len(mine), tokens) == (177, 137_754)
     assert usd == pytest.approx(137_754 * 0.042 / 1_000_000)  # about 0.6 US cents, not 2.1
+
+
+# --- what one request may hold: on the judge, and nowhere else --------------------------------------
+
+
+def test_each_judge_carries_what_one_request_may_hold():
+    from movedby.judges import Decisions, Function, Kairos, Limits, TypeSafe
+
+    assert Kairos().limits == Limits(questions=8, options=(2, 26), levels=(2, 10))
+    assert TypeSafe().limits == Limits(questions=None, options=(1, 255), levels=(1, 10))
+    assert Decisions().limits == Limits(questions=400, options=None, levels=(2, 10))
+    assert Function(lambda s, q: {}, name="mine").limits is None  # a function states none until it is given one
+    assert Function(lambda s, q: {}, name="mine", limits=Limits(questions=3)).limits.questions == 3
+
+
+def test_the_limits_are_held_once():
+    import movedby.play.model as model
+    from movedby import play
+    from movedby.judges import Kairos, Limits, cannot
+
+    assert not hasattr(model, "LIMITS")  # the comparison keeps no table of its own
+    assert play.Limits is Limits
+    assert not hasattr(Kairos(), "max_questions")  # the count of questions is one of the limits
+    nine = {f"q{i}": {"type": "noul", "instructions": "?"} for i in range(9)}
+    assert cannot(Kairos(), nine) == "kairos takes at most 8 questions in one request; this case asks 9"
+    assert play.cannot(Kairos(), nine) == "Kairos takes at most 8 questions in one request; this case asks 9"
+
+
+def test_a_limit_is_not_part_of_the_request_so_no_stored_answer_is_lost():
+    from movedby.judges import Function, Limits
+
+    def fn(state, questions):
+        return {}
+
+    questions = {"yes": {"type": "noul", "instructions": "?"}}
+    plain = Function(fn, name="f", version="1")
+    limited = Function(fn, name="f", version="1", limits=Limits(questions=3))
+    assert plain.request({"x": 1}, questions) == limited.request({"x": 1}, questions)

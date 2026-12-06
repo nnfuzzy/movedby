@@ -45,6 +45,7 @@ from movedby.judges.base import (
     ModelMoved,
     OutOfRange,
     Transport,
+    cannot,
     numbers,
 )
 from movedby.ledger import answered, append, failed, load, todo
@@ -510,10 +511,9 @@ def explain(judge: Judge, case: Case, target: Target, estimator: Estimator, *, l
     match validate(case):
         case Err() as bad_case:
             return bad_case
-    limit = getattr(judge, "max_questions", None)  # a judge may take a limited number in one request
-    if limit is not None and len(case.questions) > limit:
-        return Err(BadCase((f"{judge.name} takes at most {limit} questions in a request, and this case asks "
-                            f"{len(case.questions)}",)))
+    refused = cannot(judge, case.questions)  # a request the judge states it will not take is not sent
+    if refused is not None:
+        return Err(BadCase((refused,)))
     match sense(case, estimator, repeats, shuffles):
         case Ok(estimator):
             pass

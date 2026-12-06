@@ -39,6 +39,10 @@ class Sealed:
     def price(self):
         return self.inner.price
 
+    @property
+    def limits(self):
+        return getattr(self.inner, "limits", None)  # what one request may hold is the inner judge's
+
     def request(self, state, questions):
         return self.inner.request(state, questions)
 

@@ -66,7 +66,7 @@ ex = explain(judge, case, P("against"), Orders(pairs=10), ledger=Path("real.json
              pay=True).value              # asks what the ledger lacks; a second run pays nothing
 ```
 
-`Kairos()` (DMind's model behind the Minara gateway, `KAIROS_API_KEY`) speaks Jev's endpoint and takes the same questions unchanged. No price was measured for it, so a run on Kairos takes a call cap (`budget=Budget(usd=None, calls=200)`) or a `price` you pass. The adapter was built from an answer recorded on 2026-11-21, and Kairos answered live from the package on 2026-11-30 (`tutorial/kairos.py`); `pytest -m live -k kairos` asks it the planted case for real. It takes at most eight questions in one request (`Kairos.max_questions`), as its gateway documents.
+`Kairos()` (DMind's model behind the Minara gateway, `KAIROS_API_KEY`) speaks Jev's endpoint and takes the same questions unchanged. No price was measured for it, so a run on Kairos takes a call cap (`budget=Budget(usd=None, calls=200)`) or a `price` you pass. The adapter was built from an answer recorded on 2026-11-21, and Kairos answered live from the package on 2026-11-30 (`tutorial/kairos.py`); `pytest -m live -k kairos` asks it the planted case for real. It takes at most eight questions in one request (`Kairos().limits`), as its gateway documents.
 
 `Decisions()` (OpenAI, `OPENAI_API_KEY`) takes the same questions: they are declared once, in TypeSafe's form, and translated. Without `pay=True` you get the quote. With every answer already in the ledger you get the explanation, and pay nothing.
 
@@ -173,7 +173,7 @@ This table names no fact. For what moved an answer: movedby run, or movedby desk
 `compare` sends one state and one question to the judges named with `--judges` (by default all three) and prints one row a judge. Without `--floors` it is one call a judge: the answer with every fact. With `--floors` it adds the same request again and the same facts in other orders, which is what a single answer does not tell you: how far that judge's number wanders by itself and by order alone. Like every command, it asks nothing without `--pay` and prints each judge's quote instead.
 
 - **The calls are the plans' own.** They carry the same ledger keys as the calls `movedby run` makes, so an answer paid for here is not paid for again there, and a ledger a run has filled answers `compare` for nothing.
-- **A judge that cannot take the question is not asked**, and its row says which stated limit the question breaks: Kairos takes at most 8 questions and 2 to 26 options, Decisions 2 to 10 levels in a score, Jev 1 to 255 options and 1 to 10 levels (the vendors' pages, read 2026-12-06). A request that is too long in tokens comes back as the provider's own refusal.
+- **A judge that cannot take the question is not asked**, and its row says which stated limit the question breaks: Kairos takes at most 8 questions and 2 to 26 options, Decisions 2 to 10 levels in a score, Jev 1 to 255 options and 1 to 10 levels (the vendors' pages, read 2026-12-06). Each judge carries these as `limits`, and `explain` refuses from the same field. A request that is too long in tokens comes back as the provider's own refusal.
 - **One judge's trouble is its own row.** A missing key or a budget that does not allow its quote is said in that row, and the other judges are still asked. A judge without a known price is capped at the calls it was quoted.
 - **Three answers to one question are not three measurements of one thing.** Decisions is sent the question in its own form, translated from TypeSafe's, and each vendor's probabilities are its own. The table puts them next to each other; it does not say they are comparable beyond that.
 
@@ -276,7 +276,7 @@ match result:
 4. **Signed naming, and a monotone check** where the question allows it.
 5. **A failed call is a row, never a number.** A refusal is a `Refusal` answer; another model behind a pinned name is `ModelMoved`.
 6. **Nothing is paid without saying so.** `pay=False` is the default, a quote is an upper bound, and the default budget is one dollar.
-7. **A request a judge will refuse is not sent.** Kairos takes eight questions in a request; twelve were refused ten times before that was known. `explain` now refuses such a case before any call (`max_questions`).
+7. **A request a judge will refuse is not sent.** Kairos takes eight questions in a request; twelve were refused ten times before that was known. Each judge now carries what one request may hold (`judge.limits`: questions, options of a choice, levels of a score), and `explain` and `movedby compare` refuse a case that breaks one before any call.
 
 ## What the method does not show
 
@@ -364,7 +364,7 @@ Each fact gets one word: `backed` (said, and it moved the answer that way), `con
 - Jev speaks about every fact and is backed on the two share-price falls its reading names; the third named fact is unsettled in that reading. Nothing that moves it goes unsaid.
 - Decisions cannot be told: its reading is `hidden` under an order floor of 0.30. The finding is in the last column. With the side questions in the request its answer as sent moves by 0.44, further than reordering the facts moves it. Over five other orders it runs from 0.38 to 0.65 without them and from 0.37 to 0.80 with them.
 - Kairos says of every one of the eleven facts that it raises the fall, the 30% rise of the shares among them, and its reading is `flat`: no fact moved its answer past the line. Eleven said, none shown. With the side questions its answer as sent is 0.46 against 0.30 without, 0.16 against a line of 0.16.
-- Kairos takes eight questions in a request. Asked this case's twelve at once, it refused all ten calls (HTTP 422); those rows are in the ledger with their error. Its side questions then went into two requests of six and five, so its said request differs from the stored one in a third way. `explain` now refuses a case with more questions than a judge takes, before any call (`Kairos.max_questions`).
+- Kairos takes eight questions in a request. Asked this case's twelve at once, it refused all ten calls (HTTP 422); those rows are in the ledger with their error. Its side questions then went into two requests of six and five, so its said request differs from the stored one in a third way. `explain` now refuses a case with more questions than a judge takes, before any call (`Kairos().limits`).
 - On the planted cases all three judges say of the decisive headline that it raises the answer and of the unrelated one that it does neither, in ten of ten answers, and all three say of both twins that they raise it, where leave-one-out sees neither. Kairos's "did" there is its own control of 2026-12-06 (every subset, 48 calls, in `tutorial/planted.kairos.ledger.jsonl`): it passes both gates and reads the twins as hidden.
 - What this is not: a self-report. A side question is a second judgment of one fact by the same model. It is one case, and the said request differs from the stored one in two ways at once (the items carry ids, and it asks more questions), which these calls do not tell apart.
 

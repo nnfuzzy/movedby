@@ -12,8 +12,9 @@ type `noul`, `choice`, `score`), so the request and the answers are read exactly
 
 A third was learned on 2026-12-06: the gateway refuses a request with more than eight
 questions (HTTP 422, "does not match the Kairos schema"; its documentation gives 1 to 8
-questions for Kairos). `max_questions` holds that, and `explain` refuses such a case before
-any call.
+questions for Kairos). `limits` holds that with the gateway's other stated counts (2 to 26
+options in a choice, 2 to 10 levels in a score; minara.cloud/docs/system-one, read
+2026-12-06), and `explain` refuses a case that breaks one before any call.
 """
 
 from collections.abc import Mapping
@@ -21,7 +22,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from movedby.judges.base import AskError, Price, Served, post
+from movedby.judges.base import AskError, Limits, Price, Served, post
 from movedby.judges.typesafe import served
 from movedby.result import Result
 
@@ -39,7 +40,7 @@ class Kairos:
     client: httpx.Client | None = field(default=None, repr=False, compare=False)
     name: str = "kairos"
     price: Price = UNPRICED
-    max_questions: int = 8  # questions in one request, as the gateway documents and enforces
+    limits: Limits = Limits(questions=8, options=(2, 26), levels=(2, 10))  # as the gateway documents
 
     def request(self, state: Mapping, questions: Mapping) -> dict:
         return {"url": self.url, "body": {"model": self.model, "state": state, "questions": questions}}

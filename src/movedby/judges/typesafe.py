@@ -14,6 +14,7 @@ import httpx
 from movedby.answers import Answer, NoulAnswer, Refusal
 from movedby.judges.base import (
     AskError,
+    Limits,
     Malformed,
     ModelMoved,
     Price,
@@ -46,6 +47,7 @@ class TypeSafe:
     client: httpx.Client | None = field(default=None, repr=False, compare=False)
     name: str = "jev"
     price: Price = PRICE
+    limits: Limits = Limits(options=(1, 255), levels=(1, 10))  # docs.typesafe.ai, the primitives, read 2026-12-06
 
     def request(self, state: Mapping, questions: Mapping) -> dict:
         return {"url": self.url, "body": {"model": self.model, "state": state, "questions": questions}}
