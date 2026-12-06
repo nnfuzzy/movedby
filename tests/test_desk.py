@@ -94,7 +94,7 @@ def test_the_rows_are_the_plans_own_in_the_files_order(tmp_path):
     wanted = set(gold.keys(spec.judge, "live"))
     file_rows = load_ledger(spec.ledger).value
     view = read(spec)
-    assert view.of == len(file_rows) == 550
+    assert view.of == len(file_rows) == 612  # 550 of Jev and Decisions, 62 of Kairos
     assert list(view.rows) == [r for r in file_rows if r["key"] in wanted]
     assert 0 < len(view.rows) < view.of
     assert {r["judge"] for r in view.rows} == {"jev"}

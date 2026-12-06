@@ -266,7 +266,7 @@ The three judges on p(NVDA closes more than 3% lower), from the two ledgers:
 
 ### A second case: gold, taken on the day
 
-`tutorial/gold.ipynb` (with `tutorial/gold.py`) is a case taken on 2026-12-02. Gold had fallen by a third since its record in January, and every bank's year-end target stood above the price. The question is where gold closes on 2026-12-10, the day after the Fed decides: more than 3% lower, within 3%, or more than 3% higher. The notebook explains p(rise). Jev and Decisions were asked on 2026-12-04 (550 calls, about 4.6 US cents; `tutorial/gold.ledger.jsonl`), so it runs without a key. Kairos was not asked.
+`tutorial/gold.ipynb` (with `tutorial/gold.py`) is a case taken on 2026-12-02. Gold had fallen by a third since its record in January, and every bank's year-end target stood above the price. The question is where gold closes on 2026-12-10, the day after the Fed decides: more than 3% lower, within 3%, or more than 3% higher. The notebook explains p(rise). Jev and Decisions were asked on 2026-12-04 (550 calls, about 4.6 US cents), Kairos on 2026-12-06 (62 calls under a call cap, each fact left out); every answer is in `tutorial/gold.ledger.jsonl`, so it runs without a key.
 
 ```bash
 uv run --group tutorial jupyter lab tutorial/gold.ipynb
@@ -277,6 +277,9 @@ python tutorial/gold.py        # what every part would ask of each judge, and th
 |---|---|---|---|
 | Jev | 0.03 and 0.25 | `moved` | the Strait of Hormuz, +0.12 |
 | Decisions | 0.01 and 0.00 | `saturated` | nothing |
+| Kairos | 0.42 and 0.27 | `moved` | UBS's cut target, +0.06; held back by the rate odds, -0.10, and the central banks' buying, -0.07 |
+
+Kairos's first choice is a fall, 0.64, and Jev's is "within 3%". The two count the Strait of Hormuz in opposite directions: left out alone, it lowers Jev's fall by 0.18 and raises Kairos's by 0.08. Kairos was read by leave-one-out and the other two from sampled orders, and the question is ours, not Kairos's documented return template. One case.
 
 What it adds to the NVIDIA case:
 

@@ -15,8 +15,8 @@ known: seven sessions later gold was 6.1% lower.
 The news is in our own words (`data/gold-*.json` name each source). The tape is one sentence
 about the price; the sentence ships, the closes do not. Every paid answer is in
 `gold.ledger.jsonl`: Jev and Decisions were asked on 2026-12-04, two days after the case was
-taken, so the notebook runs without a key and pays nothing. Kairos was not asked; its rows
-say so. The keys are read from the environment, never from a file.
+taken, and Kairos on 2026-12-06, so the notebook runs without a key and pays nothing. The keys
+are read from the environment, never from a file.
 """
 
 import json
@@ -73,11 +73,12 @@ RECORD: dict = {
     },
     "total": {"jev": 275, "decisions": 275, "kairos": 62},
     # What Jev and Decisions answered on 2026-12-04 (550 calls, none failed, about 4.6 US cents by
-    # token counts; every answer is in the ledger). Kairos was not asked. `ends` are no fact and
-    # every fact; `full` in the dial is the state with the item at that dose.
+    # token counts; every answer is in the ledger), and what Kairos answered on 2026-12-06 (62 calls
+    # under a call cap, none failed, no price known). `ends` are no fact and every fact; `full` in
+    # the dial is the state with the item at that dose.
     "paid": {
-        "day": "2026-12-04",
-        "models": {"jev": "jev-1.14.0", "decisions": "gpt-6-luna"},
+        "day": {"jev": "2026-12-04", "decisions": "2026-12-04", "kairos": "2026-12-06"},
+        "models": {"jev": "jev-1.14.0", "decisions": "gpt-6-luna", "kairos": "kairos"},
         "jev": {
             "rise": {"ends": (0.03, 0.25), "order_floor": 0.104, "line": 0.104, "word": "moved",
                      "carries": ("hormuz",), "holds_back": ()},
@@ -103,6 +104,20 @@ RECORD: dict = {
                      "planted: slashed": (0.0, "saturated")},
             "back": {"rise": 0.01, "fall": 0.07, "flat": 0.92, "word": "moved",
                      "carries": ("goldman", "odds"), "loss": (0.96, 0.865)},
+        },
+        # Leave-one-out on both cases: what each fact does when it alone is taken out.
+        "kairos": {
+            "rise": {"ends": (0.42, 0.27), "order_floor": 0.022, "line": 0.05, "word": "moved",
+                     "carries": ("ubs-dec",), "holds_back": ("odds", "central-banks")},
+            "fall": {"ends": (0.25, 0.64), "order_floor": 0.036, "line": 0.05, "word": "moved",
+                     "carries": ("odds", "central-banks", "hormuz"), "holds_back": ("ubs-dec",)},
+            "banks": 0.064, "banks_line": 0.05,
+            "dial": {"without": 0.204,
+                     "as published": (0.27, "moved"),
+                     "planted: raised": (0.31, "below the order floor"),
+                     "planted: slashed": (0.18, "flat")},
+            "back": {"rise": 0.30, "fall": 0.56, "flat": 0.14, "word": "moved",
+                     "carries": ("odds",), "loss": (0.481, 0.194)},
         },
     },
 }

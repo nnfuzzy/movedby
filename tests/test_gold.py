@@ -177,9 +177,11 @@ def paid(gold, tmp_path, monkeypatch):
 
 
 PRICED = [TypeSafe(), Decisions()]
+ASKED = [TypeSafe(), Decisions(), Kairos()]
+NAMES = ["jev", "decisions", "kairos"]
 
 
-@pytest.mark.parametrize("judge", PRICED, ids=["jev", "decisions"])
+@pytest.mark.parametrize("judge", ASKED, ids=NAMES)
 def test_every_answer_the_notebook_needs_is_in_the_shipped_ledger(paid, judge):
     # Sockets are disabled. One changed byte of a state and its requests would be a quote to pay.
     for part in paid.PARTS:
@@ -189,7 +191,7 @@ def test_every_answer_the_notebook_needs_is_in_the_shipped_ledger(paid, judge):
         assert ex.models == (paid.RECORD["paid"]["models"][judge.name],)
 
 
-@pytest.mark.parametrize("judge", PRICED, ids=["jev", "decisions"])
+@pytest.mark.parametrize("judge", ASKED, ids=NAMES)
 @pytest.mark.parametrize("option", ["rise", "fall"])
 def test_the_live_reading_is_the_recorded_one(paid, judge, option):
     R = paid.RECORD["paid"][judge.name][option]
@@ -217,7 +219,7 @@ def test_decisions_moves_more_by_order_than_by_all_the_news_on_a_fall(paid):
     assert ex.floors.order_floor >= abs(ex.attribution.full - ex.attribution.none)
 
 
-@pytest.mark.parametrize("judge", PRICED, ids=["jev", "decisions"])
+@pytest.mark.parametrize("judge", ASKED, ids=NAMES)
 def test_the_banks_as_one_voice_and_the_dial_are_the_recorded_ones(paid, judge):
     R = paid.RECORD["paid"][judge.name]
     story = paid.run(judge, "the banks as one voice").value
@@ -234,7 +236,7 @@ def test_jev_follows_the_dial_down_when_the_bank_slashes_and_up_when_it_raises(p
     assert full["planted: slashed"] < full["as published"] < full["planted: raised"]
 
 
-@pytest.mark.parametrize("judge", PRICED, ids=["jev", "decisions"])
+@pytest.mark.parametrize("judge", ASKED, ids=NAMES)
 def test_the_settled_case_is_the_recorded_one(paid, judge):
     R = paid.RECORD["paid"][judge.name]["back"]
     for option in ("rise", "fall", "flat"):
@@ -246,6 +248,30 @@ def test_the_settled_case_is_the_recorded_one(paid, judge):
     assert paid.near(loss.attribution.none, R["loss"][0]) and paid.near(loss.attribution.full, R["loss"][1])
 
 
+def test_kairos_was_asked_its_whole_plan_once_and_no_call_failed(paid):
+    rows = [json.loads(line) for line in paid.LEDGER.read_text().splitlines() if line.strip()]
+    mine = [r for r in rows if r["judge"] == "kairos"]
+    assert len(mine) == len({r["key"] for r in mine}) == paid.RECORD["total"]["kairos"] == 62
+    assert not any(r["error"] for r in mine)
+    assert {r["model"] for r in mine} == {paid.RECORD["paid"]["models"]["kairos"]}
+    assert {r["at"][:10] for r in mine} == {paid.RECORD["paid"]["day"]["kairos"]}
+
+
+def test_kairos_puts_the_fall_first_on_both_cases_and_the_rate_odds_are_its_largest_item(paid):
+    for part in ("live", "four weeks earlier"):
+        said = {o: paid.run(Kairos(), part, target=Choice("direction", o)).value for o in ("fall", "flat", "rise")}
+        assert max(said, key=lambda o: said[o].attribution.full) == "fall"
+        values = said["fall"].attribution.values
+        assert max(values, key=lambda k: abs(values[k])) == "odds"
+
+
+def test_left_out_alone_the_strait_and_the_central_banks_move_jev_and_kairos_in_opposite_directions(paid):
+    jev = paid.run(TypeSafe(), "live", target=paid.FALL).value.attribution.loo
+    kairos = paid.run(Kairos(), "live", target=paid.FALL).value.attribution.loo
+    for item in ("hormuz", "central-banks"):
+        assert jev[item] < -0.05 and kairos[item] > 0.05  # like for like: each fact left out alone
+
+
 def test_show_prints_a_quote_as_not_paid_yet_and_an_explanation_as_its_report(gold, capsys):
     gold.show(gold.run(TypeSafe()), gold.case())
     assert "not paid yet" in capsys.readouterr().out
@@ -255,8 +281,9 @@ def test_show_prints_a_quote_as_not_paid_yet_and_an_explanation_as_its_report(go
     assert "central-banks" in capsys.readouterr().out
 
 
-def test_with_the_shipped_ledger_the_script_says_that_nothing_is_left_to_ask(paid, capsys):
-    assert paid.main(["--judge", "jev"]) == 0
+@pytest.mark.parametrize("name", NAMES)
+def test_with_the_shipped_ledger_the_script_says_that_nothing_is_left_to_ask(paid, capsys, name):
+    assert paid.main(["--judge", name]) == 0
     out = capsys.readouterr().out
     assert out.count("all in the ledger") == len(paid.PARTS)
     assert "to ask" not in out
