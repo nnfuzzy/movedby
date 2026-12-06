@@ -78,5 +78,8 @@ tutorial = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--disable-socket -m 'not live'"
-markers = ["live: calls a paid provider; opt-in with -m live"]
+addopts = "--disable-socket -m 'not live and not live_news'"
+markers = [
+    "live: calls a paid provider; opt-in with -m live",
+    "live_news: asks the news providers once each; opt-in with -m live_news",
+]

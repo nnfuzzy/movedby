@@ -5,6 +5,11 @@
     movedby control --judge jev [--pay]    the three planted cases and their gates; exit 1 on a failed gate
     movedby compare CASE.json [--floors]   the case put to Jev, Kairos and Decisions side by side: one call a
                                            judge, or with --floors the same request again and in other orders
+    movedby news fetch --provider serper --query Q --from DAY --to DAY --out FETCH.json [--pay]
+                                           one request to a news provider (serper, tavily, firecrawl, hn), saved
+    movedby news show FETCH.json           the saved items, numbered, with how each was dated
+    movedby news keep FETCH.json 1 3       tick exactly these items (--all: every one the as-of date allows)
+    movedby news state FETCH.json          the kept items as a state; --into CASE.json writes them into a case file
     movedby desk CASE.json                 the case and its ledger in a window that reads and never asks
     movedby desk CASE.json --pay           the same window with the bill as a button; a click asks its calls
                                            (needs the extra: pip install "movedby[desk]")
@@ -20,6 +25,7 @@ from movedby.controls import CASES, planted, verdict
 from movedby.estimators import Exact
 from movedby.judges import Decisions, Judge, Kairos, TypeSafe
 from movedby.play import model as play
+from movedby.play import news, sources
 from movedby.report import as_json, problem_text, quote_text, text, verdict_text
 from movedby.result import Err, Ok
 from movedby.run import Budget, Explanation, NoAccess, Quote, explain
@@ -57,6 +63,27 @@ def parser() -> argparse.ArgumentParser:
     compare.add_argument("--json", action="store_true")
     compare.add_argument("--workers", type=int, default=8)
     compare.add_argument("--retry-failed", action="store_true")
+    paper = sub.add_parser("news", help="news into a state: fetch once, save, tick, and build the state from the file")
+    step = paper.add_subparsers(dest="news_command", required=True)
+    fetch = step.add_parser("fetch", help="one request to a provider, saved to a file; asks nothing without --pay")
+    fetch.add_argument("--provider", choices=tuple(sources.SOURCES), required=True)
+    fetch.add_argument("--query", required=True)
+    fetch.add_argument("--from", dest="start", required=True, metavar="DAY", help="YYYY-MM-DD")
+    fetch.add_argument("--to", dest="end", required=True, metavar="DAY", help="YYYY-MM-DD")
+    fetch.add_argument("--as-of", metavar="DAY", help="no item dated after it can be kept (default: --to)")
+    fetch.add_argument("--count", type=int, default=10)
+    fetch.add_argument("--out", type=Path, required=True)
+    fetch.add_argument("--pay", action="store_true", help="ask the provider (Hacker News costs nothing)")
+    show = step.add_parser("show", help="the saved items, numbered")
+    show.add_argument("fetch", type=Path)
+    keep = step.add_parser("keep", help="tick exactly the items named by their numbers")
+    keep.add_argument("fetch", type=Path)
+    keep.add_argument("numbers", type=int, nargs="*")
+    keep.add_argument("--all", action="store_true", help="every item the as-of date allows")
+    state = step.add_parser("state", help="the kept items as a state")
+    state.add_argument("fetch", type=Path)
+    state.add_argument("--key", default="news", help="the state's field the items go under")
+    state.add_argument("--into", type=Path, metavar="CASE.json", help="write them into this case file")
     desk = sub.add_parser("desk", help="a case file and its ledger in a window; asks nothing without --pay and a click")
     desk.add_argument("case", type=Path)
     desk.add_argument("--pay", action="store_true", help="show the bill as a button; a click asks its calls")
@@ -102,6 +129,77 @@ def run_compare(args) -> int:
     if not args.pay and not args.json and any(r.quote.calls for r in rows):
         print("nothing was asked: add --pay to ask")
     return 1 if any(r.problem for r in rows) else 0
+
+
+def fail(reason: str) -> int:
+    print(reason, file=sys.stderr)
+    return 1
+
+
+def news_fetch(args) -> int:
+    match sources.request(args.provider, args.query, args.start, args.end, args.count):
+        case Err(reason):
+            return fail(reason)
+        case Ok(asked):
+            pass
+    if not args.pay:
+        what = asked.get("body") or asked.get("params")
+        print(f"{args.provider}: {asked['method']} {asked['url']} {json.dumps(what, ensure_ascii=False)}")
+        print("nothing was asked: add --pay to ask")
+        return 0
+    if args.out.exists():
+        return fail(f"{args.out} already exists: a saved fetch is read, not fetched over. Choose another file")
+    match sources.fetch(args.provider, args.query, args.start, args.end, args.count, as_of=args.as_of):
+        case Err(reason):
+            return fail(reason)
+        case Ok(got):
+            pass
+    args.out.write_text(news.dump(got))
+    print(news.table(got))
+    return 0
+
+
+def run_news(args) -> int:
+    """News into a state. Only `fetch --pay` reaches a provider; everything else reads the saved file."""
+    if args.news_command == "fetch":
+        return news_fetch(args)
+    match news.load(args.fetch):
+        case Err(reason):
+            return fail(reason)
+        case Ok(got):
+            pass
+    match args.news_command:
+        case "show":
+            print(news.table(got))
+        case "keep":
+            match Ok(news.keep_all(got)) if args.all else news.keep(got, args.numbers):
+                case Err(reason):
+                    return fail(reason)
+                case Ok(ticked):
+                    args.fetch.write_text(news.dump(ticked))
+                    print(news.table(ticked))
+        case "state":
+            if args.into is None:
+                print(json.dumps(news.state(got, args.key), indent=1, ensure_ascii=False))
+                return 0
+            try:
+                case = json.loads(args.into.read_text())
+            except OSError:
+                return fail(f"{args.into} cannot be read: copy a case file there first and give it your question")
+            except ValueError as broken:
+                return fail(f"{args.into} is not JSON: {broken}")
+            if not isinstance(case, dict):
+                return fail(f"{args.into} is not a case file: its content is not a JSON object")
+            match news.into(case, got, args.key):
+                case Err(reason):
+                    return fail(reason)
+                case Ok(filled):
+                    args.into.write_text(json.dumps(filled, indent=1, ensure_ascii=False) + "\n")
+                    print(f"{args.into}: {len(filled['state'][args.key])} items under `{args.key}`, each a fact")
+                    gone = news.dropped(case, args.key)
+                    if gone:
+                        print(f"removed with the old list: the facts {', '.join(gone)}, and the stories that held them")
+    return 0
 
 
 def run_case(args, *, pay: bool) -> int:
@@ -183,6 +281,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_control(args)
         case "compare":
             return run_compare(args)
+        case "news":
+            return run_news(args)
         case "desk":
             return run_desk(args)
     return 2
