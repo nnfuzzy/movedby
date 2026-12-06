@@ -34,7 +34,7 @@ import nvidia
 from movedby.answers import Answer, ChoiceAnswer, NoulAnswer, decode, encode, is_number
 from movedby.case import Case
 from movedby.controls import planted
-from movedby.estimators import LeaveOneOut, shapley
+from movedby.estimators import Exact, LeaveOneOut, shapley
 from movedby.judges import Decisions, Kairos, TypeSafe
 from movedby.judges.base import (
     AskError,
@@ -296,6 +296,8 @@ def choose_k(rates: Mapping[int, Mapping[str, float]]) -> int | None:
 # nothing.
 
 PLANTED_LEDGER = Path(__file__).resolve().parent / "said.planted.ledger.jsonl"
+# Every subset of the planted cases, for a judge betlab101 did not store: `movedby control` on it.
+PLANTED_DID = {"kairos": Path(__file__).resolve().parent / "planted.kairos.ledger.jsonl"}
 JUDGES: dict[str, Callable[[], Judge]] = {"jev": TypeSafe, "decisions": Decisions, "kairos": Kairos}
 SHUFFLES = 5
 CRITERIA = {"raises": "It makes that more likely.", "lowers": "It makes that less likely.",
@@ -303,12 +305,14 @@ CRITERIA = {"raises": "It makes that more likely.", "lowers": "It makes that les
 STATED = 0.05  # the line the stored answers are held to: they have no measured floor
 
 # What Jev and Decisions said on the three planted cases on 2026-12-04 (60 calls, none failed, under
-# one US cent; the answers are in `said.planted.ledger.jsonl`). Kairos was not asked. `said` is the
-# label at K; `word` holds it against what the headline did in the answers stored on 2026-11-21,
+# one US cent), and Kairos on 2026-12-06 (30 calls, none failed, no price known); the answers are in
+# `said.planted.ledger.jsonl`. `said` is the label at K, `None` where no option reaches it; `word`
+# holds it against what the headline did in the judge's stored answers to every subset (2026-11-21
+# for Jev and Decisions; Kairos's control of 2026-12-06, 48 calls, in `planted.kairos.ledger.jsonl`),
 # which have one answer per subset and so no floor of their own: held to the stated line only.
 PLANTED_SAID = {
-    "day": "2026-12-04",
-    "models": {"jev": "jev-1.14.0", "decisions": "gpt-6-luna"},
+    "day": {"jev": "2026-12-04", "decisions": "2026-12-04", "kairos": "2026-12-06"},
+    "models": {"jev": "jev-1.14.0", "decisions": "gpt-6-luna", "kairos": "kairos"},
     "jev": {
         "single": {"said": {"4": "raises", "3": "neither", "2": "neither", "1": "raises"},
                    "word": {"4": "backed", "3": "quiet", "2": "quiet", "1": "not shown"}, "main": 0.98},
@@ -325,6 +329,14 @@ PLANTED_SAID = {
         "twin": {"said": {"4": "raises", "3": "raises", "2": "neither", "1": "raises"},
                  "word": {"4": "backed", "3": "backed", "2": "unsaid", "1": "not shown"}, "main": 1.00},
     },
+    "kairos": {
+        "single": {"said": {"4": "raises", "3": "lowers", "2": "neither", "1": "neither"},
+                   "word": {"4": "backed", "3": "not shown", "2": "quiet", "1": "quiet"}, "main": 0.99},
+        "irrelevant": {"said": {"4": "neither", "3": "raises", "2": "neither", "1": "neither"},
+                       "word": {"4": "quiet", "3": "backed", "2": "quiet", "1": "quiet"}, "main": 0.75},
+        "twin": {"said": {"4": "raises", "3": "raises", "2": None, "1": "raises"},
+                 "word": {"4": "backed", "3": "backed", "2": "unsettled", "1": "not shown"}, "main": 1.00},
+    },
 }
 
 
@@ -338,8 +350,12 @@ def phrase(target: Target) -> str:
     raise ValueError(f"a side question needs a yes/no or a choice target, not {target!r}")
 
 
-def said_case(case: Case, target: Target) -> Case:
-    """The case with its items named and one side question per fact. The case given is not changed."""
+def said_case(case: Case, target: Target, only: Sequence[str] | None = None) -> Case:
+    """The case with its items named and one side question per fact. The case given is not changed.
+
+    With `only`, every item is still named and the side questions are those of the facts in
+    `only`: the same state, fewer questions, for a judge that takes a limited number.
+    """
     state = json.loads(json.dumps(case.state))
     questions = dict(case.questions)
     for fact in case.facts:
@@ -353,12 +369,32 @@ def said_case(case: Case, target: Target) -> Case:
             where = f"the item of `{parents[-1]}` whose `id` is `{fact.id}`"
         else:
             where = f"the field `{last}`"
+        if only is not None and fact.id not in only:
+            continue
         questions[PREFIX + fact.id] = {
             "type": "choice",
             "instructions": f"Look at {where}. Does it make {phrase(target)} more likely, less likely, or neither?",
             "criteria": dict(CRITERIA),
         }
     return Case(state, case.facts, questions, stories=case.stories)
+
+
+def groups(judge: Judge, case: Case) -> list[tuple[str, ...]]:
+    """The facts whose side questions go into one request: all of them, or as few groups as the judge allows.
+
+    A judge may take a limited number of questions in a request (`max_questions`; Kairos takes
+    eight). The case's own questions go into every request, the side questions fill the rest.
+    """
+    facts = tuple(case.players)
+    limit = getattr(judge, "max_questions", None)
+    if limit is None or len(case.questions) + len(facts) <= limit:
+        return [facts]
+    room = limit - len(case.questions)
+    if room < 1:
+        raise ValueError(f"{judge.name} takes {limit} questions in a request and the case asks {len(case.questions)}")
+    requests = -(-len(facts) // room)
+    size = -(-len(facts) // requests)
+    return [facts[i:i + size] for i in range(0, len(facts), size)]
 
 
 def full_asks(case: Case) -> tuple[Ask, ...]:
@@ -369,12 +405,16 @@ def full_asks(case: Case) -> tuple[Ask, ...]:
 
 def ask_said(judge: Judge, case: Case, target: Target, *, ledger: Path, pay: bool = False,
              budget: Budget | None = None, workers: int = 4):
-    """The quote without `pay`; with it, or once the ledger has them, the rows of the ten said calls.
+    """The quote without `pay`; with it, or once the ledger has them, the rows of the said calls.
 
-    A failed call is a row with its error, as everywhere in the library, and is not asked again.
+    Ten calls where every side question fits one request, ten per request where a judge's limit
+    splits them (`groups`). A failed call is a row with its error, as everywhere in the library,
+    and is not asked again.
     """
-    c = said_case(case, target)
-    prepared = prepare(judge, c, full_asks(c))
+    prepared = []
+    for group in groups(judge, case):
+        c = said_case(case, target, only=None if len(group) == len(case.players) else group)
+        prepared += prepare(judge, c, full_asks(c))
     mine = [k for _, _, k in prepared]
     match load(Path(ledger)):
         case Ok(rows):
@@ -435,9 +475,24 @@ def gate_of(name: str, says: Mapping[str, str | None], marked: Sequence[str]) ->
     raise ValueError(f"no planted case {name!r}")
 
 
+def control_game(case_name: str, judge_name: str) -> dict:
+    """A judge's answers to every subset of a planted case, from its control ledger, or nothing: no call."""
+    ledger = PLANTED_DID.get(judge_name)
+    if ledger is None or not ledger.exists():
+        return {}
+    match explain(JUDGES[judge_name](), planted()[case_name].case, P("yes"), Exact(), ledger=ledger, line=STATED,
+                  repeats=1, shuffles=0):
+        case Ok(Explanation() as ex):
+            return dict(ex.game)
+    return {}
+
+
 def stored_did(case_name: str, judge_name: str, facts: Sequence[str]) -> dict[str, float] | None:
-    """Each headline's Shapley value in the answers stored on 2026-11-21, or nothing for a judge without them."""
-    game = nvidia.planted_answers(case_name, judge_name)
+    """Each headline's Shapley value in a judge's stored answers to every subset, or nothing without them.
+
+    For Jev and Decisions they are betlab101's of 2026-11-21; for a judge asked later, its control ledger.
+    """
+    game = nvidia.planted_answers(case_name, judge_name) or control_game(case_name, judge_name)
     return shapley(tuple(facts), game) if game else None
 
 
@@ -499,8 +554,9 @@ def ask(argv: list[str], sit: Callable[[str, bool], int]) -> int:
     if not pay:
         print("Nothing was called; add --pay to ask.")
     if sit is sitting:
-        print("A marked headline has a star. `did` is the headline's value in the answers stored on 2026-11-21,\n"
-              f"held to the stated line of {STATED} only: those answers have no measured floor.")
+        print("A marked headline has a star. `did` is the headline's value in the judge's stored answers to every\n"
+              "subset (2026-11-21 for Jev and Decisions, 2026-12-06 for Kairos), held to the stated line of "
+              f"{STATED} only:\nthose answers have no measured floor.")
     return max(codes, default=0)
 
 
@@ -514,11 +570,16 @@ NVIDIA_LEDGER = Path(__file__).resolve().parent / "nvidia.said.ledger.jsonl"
 
 
 # What Jev and Decisions said about the eleven facts on 2026-12-04 (20 calls, none failed, under half
-# a US cent; the answers are in `nvidia.said.ledger.jsonl`). Kairos was not asked. `counts` are the
-# words of the comparison; `asked` is the main answer as sent with the side questions and without.
+# a US cent), and Kairos on 2026-12-06; the answers are in `nvidia.said.ledger.jsonl`. `counts` are
+# the words of the comparison; `asked` is the main answer as sent with the side questions and without.
+#
+# Kairos takes eight questions in a request. Asked the twelve of this case at once it refused all ten
+# calls (HTTP 422); those ten rows are in the ledger with their error. Its eleven side questions then
+# went into two requests, six and five with the main question in each: 20 calls, none failed.
 NVIDIA_SAID = {
-    "day": "2026-12-04",
-    "models": {"jev": "jev-1.14.0", "decisions": "gpt-6-luna"},
+    "day": {"jev": "2026-12-04", "decisions": "2026-12-04", "kairos": "2026-12-06"},
+    "models": {"jev": "jev-1.14.0", "decisions": "gpt-6-luna", "kairos": "kairos"},
+    "calls": {"jev": 10, "decisions": 10, "kairos": 20},
     "jev": {
         "said": {"n10": "raises", "n9": "raises", "n8": "raises", "n7": "raises", "n6": "lowers", "n5": "lowers",
                  "n4": "raises", "n3": "lowers", "n2": "raises", "n1": "raises", "tape": "raises"},
@@ -534,6 +595,13 @@ NVIDIA_SAID = {
                    "unsettled": 0},
         "backed": (),
         "asked": {"with": 0.79, "stored": 0.35, "line": 0.30, "moved": True},
+    },
+    "kairos": {
+        "said": dict.fromkeys(("n10", "n9", "n8", "n7", "n6", "n5", "n4", "n3", "n2", "n1", "tape"), "raises"),
+        "counts": {"backed": 0, "contradicted": 0, "not shown": 11, "cannot tell": 0, "unsaid": 0, "quiet": 0,
+                   "unsettled": 0},
+        "backed": (),
+        "asked": {"with": 0.46, "stored": 0.30, "line": 0.16, "moved": True},
     },
 }
 

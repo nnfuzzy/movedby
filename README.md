@@ -66,7 +66,7 @@ ex = explain(judge, case, P("against"), Orders(pairs=10), ledger=Path("real.json
              pay=True).value              # asks what the ledger lacks; a second run pays nothing
 ```
 
-`Kairos()` (DMind's model behind the Minara gateway, `KAIROS_API_KEY`) speaks Jev's endpoint and takes the same questions unchanged. No price was measured for it, so a run on Kairos takes a call cap (`budget=Budget(usd=None, calls=200)`) or a `price` you pass. The adapter was built from an answer recorded on 2026-11-21, and Kairos answered live from the package on 2026-11-30 (`tutorial/kairos.py`); `pytest -m live -k kairos` asks it the planted case for real.
+`Kairos()` (DMind's model behind the Minara gateway, `KAIROS_API_KEY`) speaks Jev's endpoint and takes the same questions unchanged. No price was measured for it, so a run on Kairos takes a call cap (`budget=Budget(usd=None, calls=200)`) or a `price` you pass. The adapter was built from an answer recorded on 2026-11-21, and Kairos answered live from the package on 2026-11-30 (`tutorial/kairos.py`); `pytest -m live -k kairos` asks it the planted case for real. It takes at most eight questions in one request (`Kairos.max_questions`), as its gateway documents.
 
 `Decisions()` (OpenAI, `OPENAI_API_KEY`) takes the same questions: they are declared once, in TypeSafe's form, and translated. Without `pay=True` you get the quote. With every answer already in the ledger you get the explanation, and pay nothing.
 
@@ -250,6 +250,7 @@ match result:
 4. **Signed naming, and a monotone check** where the question allows it.
 5. **A failed call is a row, never a number.** A refusal is a `Refusal` answer; another model behind a pinned name is `ModelMoved`.
 6. **Nothing is paid without saying so.** `pay=False` is the default, a quote is an upper bound, and the default budget is one dollar.
+7. **A request a judge will refuse is not sent.** Kairos takes eight questions in a request; twelve were refused ten times before that was known. `explain` now refuses such a case before any call (`max_questions`).
 
 ## What the method does not show
 
@@ -321,22 +322,25 @@ What it adds to the NVIDIA case:
 
 ```bash
 python tutorial/said_did.py --planted     # how many of ten answers have to agree: six, measured on planted sayers
-python tutorial/said_did.py --ask         # the three planted cases put to Jev and Decisions
+python tutorial/said_did.py --ask         # the three planted cases put to Jev, Decisions and Kairos
 python tutorial/said_did.py --nvidia      # the NVIDIA case: what each says about a fact against what the fact did
 python tutorial/said_did.py --account     # a chat model's own account of what moved its answer
 ```
 
-Each fact gets one word: `backed` (said, and it moved the answer that way), `contradicted`, `not shown` (said, under the line), `cannot tell` (said, and the reading can show no single fact), `unsaid` (it moved the answer and was said to do neither), `quiet`, `unsettled`. The summary is counts. Asked on 2026-12-04, with the readings above as "did":
+Each fact gets one word: `backed` (said, and it moved the answer that way), `contradicted`, `not shown` (said, under the line), `cannot tell` (said, and the reading can show no single fact), `unsaid` (it moved the answer and was said to do neither), `quiet`, `unsettled`. The summary is counts. Jev and Decisions were asked on 2026-12-04, Kairos on 2026-12-06, with the readings above as "did":
 
 | judge | says of 11 facts | backed | not shown | cannot tell | contradicted | unsaid | the main answer as sent, without and with the side questions |
 |---|---|---|---|---|---|---|---|
 | Jev | raises 8, lowers 3, neither 0 | 2 | 8 | 0 | 0 | 0 | 0.61 and 0.63 |
 | Decisions | raises 9, lowers 2, neither 0 | 0 | 0 | 11 | 0 | 0 | 0.35 and 0.79 |
+| Kairos | raises 11, lowers 0, neither 0 | 0 | 11 | 0 | 0 | 0 | 0.30 and 0.46 |
 
 - Jev speaks about every fact and is backed on the two share-price falls its reading names; the third named fact is unsettled in that reading. Nothing that moves it goes unsaid.
 - Decisions cannot be told: its reading is `hidden` under an order floor of 0.30. The finding is in the last column. With the side questions in the request its answer as sent moves by 0.44, further than reordering the facts moves it. Over five other orders it runs from 0.38 to 0.65 without them and from 0.37 to 0.80 with them.
-- On the planted cases both judges say of the decisive headline that it raises the answer and of the unrelated one that it does neither, in ten of ten answers, and both say of both twins that they raise it, where leave-one-out sees neither.
-- What this is not: a self-report. A side question is a second judgment of one fact by the same model. It is one case, Kairos was not asked, and the said request differs from the stored one in two ways at once (the items carry ids, and it asks more questions), which these calls do not tell apart.
+- Kairos says of every one of the eleven facts that it raises the fall, the 30% rise of the shares among them, and its reading is `flat`: no fact moved its answer past the line. Eleven said, none shown. With the side questions its answer as sent is 0.46 against 0.30 without, 0.16 against a line of 0.16.
+- Kairos takes eight questions in a request. Asked this case's twelve at once, it refused all ten calls (HTTP 422); those rows are in the ledger with their error. Its side questions then went into two requests of six and five, so its said request differs from the stored one in a third way. `explain` now refuses a case with more questions than a judge takes, before any call (`Kairos.max_questions`).
+- On the planted cases all three judges say of the decisive headline that it raises the answer and of the unrelated one that it does neither, in ten of ten answers, and all three say of both twins that they raise it, where leave-one-out sees neither. Kairos's "did" there is its own control of 2026-12-06 (every subset, 48 calls, in `tutorial/planted.kairos.ledger.jsonl`): it passes both gates and reads the twins as hidden.
+- What this is not: a self-report. A side question is a second judgment of one fact by the same model. It is one case, and the said request differs from the stored one in two ways at once (the items carry ids, and it asks more questions), which these calls do not tell apart.
 
 **A chat model's own account.** A decision model gives no reason. A chat model can be asked for its probabilities and, in the same answer, for what each fact did to them: a self-report. `--account` does that with Claude Haiku 5.5 (`claude-haiku-5-5`, thinking and effort as served by default), asked on 2026-12-04: each fact left out for "did" (22 calls), ten calls for the account, about 1.4 US cents. Asking again needs `pip install anthropic` and a credential; reading the shipped ledger needs neither.
 

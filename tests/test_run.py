@@ -268,6 +268,25 @@ def test_a_bad_case_is_refused_before_anything_is_quoted(tmp_path):
                                          line=0.05)).problems)
 
 
+def test_a_case_with_more_questions_than_the_judge_takes_is_refused_before_any_call(tmp_path):
+    from dataclasses import dataclass
+
+    @dataclass(frozen=True)
+    class Capped(Function):
+        max_questions: int | None = 2
+
+    calls = []
+    inner = scorer(calls)
+    judge = Capped(inner.fn, name="capped", version="1")
+    three = Case(STATE, FACTS, {**CASE.questions, "b": {"type": "noul", "instructions": "?"},
+                                "c": {"type": "noul", "instructions": "?"}})
+    problems = err(explain(judge, three, P("yes"), Exact(), ledger=tmp_path / "l.jsonl", line=0.05, pay=True)).problems
+    assert problems == ("capped takes at most 2 questions in a request, and this case asks 3",)
+    assert calls == [] and not (tmp_path / "l.jsonl").exists()
+    two = Case(STATE, FACTS, {**CASE.questions, "b": {"type": "noul", "instructions": "?"}})
+    assert isinstance(ok(explain(judge, two, P("yes"), Exact(), ledger=tmp_path / "l.jsonl", line=0.05)), Quote)
+
+
 # --- the explanation carries what it rests on --------------------------------------------
 
 
