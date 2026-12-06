@@ -235,11 +235,11 @@ desk.show(TypeSafe(), gold.case(), gold.TARGET, gold.ORDERS, ledger=gold.LEDGER,
 movedby desk case.json --pay             # the same window, with the bill as a button
 ```
 
-![The same case opened to pay on a ledger that holds 60 of its 177 answers: the bill reads 117 new calls, 60 cached, and the button under it reads Pay: 117 calls, at most $0.0043; there is no reading yet, and the ledger's rows end with the last answer that is in](https://raw.githubusercontent.com/nnfuzzy/movedby/main/docs/desk-pay.png)
+![The same case opened to pay on a ledger that holds 60 of its 177 answers: the bill reads 117 new calls, 60 cached, and the button under it reads Pay: 117 calls, at most $0.0051; there is no reading yet, and the ledger's rows end with the last answer that is in](https://raw.githubusercontent.com/nnfuzzy/movedby/main/docs/desk-pay.png)
 
 This picture is the same script on a copy of the shipped ledger cut to its first 60 answers. Nothing was asked or clicked to draw it.
 
-With `--pay` (or `desk.show(..., pay=True)`) the bill is also a button, and its label is the quote: `Pay: 179 calls, at most $0.0055`, or `Pay: 22 calls, no price known`. Opening the window still asks nothing. A click on that button is the only thing that starts a call. It asks what its label says, under the case's budget; a quote the budget does not allow shows the refusal and no button.
+With `--pay` (or `desk.show(..., pay=True)`) the bill is also a button, and its label is the quote: `Pay: 179 calls, at most $0.0069`, or `Pay: 22 calls, no price known`. Opening the window still asks nothing. A click on that button is the only thing that starts a call. It asks what its label says, under the case's budget; a quote the budget does not allow shows the refusal and no button.
 
 While the run goes, the rows land in the ledger table, the floors gather their dots, and a counter says how many of how many. **Stop**, or closing the window, ends the run as `stop` does: no further call starts, the calls on their way are written, and the bill is quoted again for exactly what is left. Calls that failed stay rows with their error, and are asked again only by a click on a button that quotes them. There is no field for a key: keys are read from the environment, as everywhere in the library.
 
@@ -250,7 +250,7 @@ While the run goes, the rows land in the ledger table, the floors gather their d
 - **No access** (no key, 401, 403). The first call goes out alone. If it is refused, nothing is recorded and nothing else is asked, so fixing the key and running again asks everything.
 - **A ledger that cannot be written.** What is still queued is cancelled, and the error says how many answers were asked and lost.
 - **A failed call** (a timeout, a 500, an answer that cannot be read). It becomes a row with its error and is asked again only with `retry_failed=True` (`--retry-failed`).
-- **A judge dearer than quoted.** After the first 20 calls a per-token judge's tokens per character are measured, and the rest is gated against what is left of the budget.
+- **A judge dearer than quoted.** After the first 20 calls a per-token judge's tokens per character are measured, and the rest is gated against what is left of the budget. The first quote counts a judge's own bound (`Price.tokens_per_call`, `Price.tokens_per_char`): Jev bills about 220 tokens with every call on top of its characters, so it is counted at 260 a call and 0.45 a character, and a test holds every billed call of the shipped ledgers under its quote.
 - **A write that was cut off.** A last ledger line without its newline holds no row; it is skipped on reading and removed by the next write.
 
 ### Stopping a paid run

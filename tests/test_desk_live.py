@@ -467,8 +467,8 @@ def test_the_readmes_pay_picture_says_what_the_window_says(tmp_path, app):
     w = Desk(spec, pay=True)
     try:
         assert w.pay_button is not None
-        assert w.pay_button.text() == "Pay: 117 calls, at most $0.0043"
-        assert w.bill.text() == "117 new calls, 60 cached; at most $0.0043"
+        assert w.pay_button.text() == "Pay: 117 calls, at most $0.0051"
+        assert w.bill.text() == "117 new calls, 60 cached; at most $0.0051"
         assert w.view.explanation is None
         assert w.ledger.rowCount() == 60
     finally:
@@ -477,5 +477,5 @@ def test_the_readmes_pay_picture_says_what_the_window_says(tmp_path, app):
     readme = " ".join((root / "README.md").read_text().split())
     assert "holds 60 of its 177 answers" in readme
     assert "the bill reads 117 new calls, 60 cached" in readme
-    assert "Pay: 117 calls, at most $0.0043" in readme
+    assert "Pay: 117 calls, at most $0.0051" in readme
     assert (root / "docs" / "desk.png").exists() and (root / "docs" / "desk-pay.png").exists()

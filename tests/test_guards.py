@@ -31,6 +31,7 @@ from movedby.run import (
     chars,
     explain,
     prepare,
+    upper,
 )
 from movedby.target import P, Policy
 
@@ -297,6 +298,22 @@ def test_the_first_quote_assumes_half_a_token_a_character(tmp_path):
     assert len(requests) == 40
     assert TOKENS_PER_CHAR == 0.5
     assert q.upper_usd == pytest.approx(1e-6 * TOKENS_PER_CHAR * sum(chars(r) for r in requests))
+
+
+def test_the_first_quote_adds_what_a_judge_bills_with_every_call(tmp_path):
+    judge = PerToken(0.25)
+    judge.price = Price(per_input_token=1e-6, tokens_per_call=100, tokens_per_char=0.4)
+    q = ok(big(judge, tmp_path))
+    requests = [request for _, request, _ in prepare(judge, BIG, asks(BIG, LeaveOneOut(), repeats=1, shuffles=0))]
+    assert q.upper_usd == pytest.approx(1e-6 * (100 * 40 + 0.4 * sum(chars(r) for r in requests)))
+
+
+def test_a_measured_ratio_stands_in_for_the_whole_bound():
+    # Tokens per character, measured on billed calls, already hold what a call bills on top.
+    judge = PerToken(0.25)
+    judge.price = Price(per_input_token=1e-6, tokens_per_call=100, tokens_per_char=0.4)
+    requests = [request for _, request, _ in prepare(judge, BIG, asks(BIG, LeaveOneOut(), repeats=1, shuffles=0))]
+    assert upper(judge, requests, 0.7) == pytest.approx(1e-6 * 0.7 * sum(chars(r) for r in requests))
 
 
 def test_the_requote_uses_the_tokens_per_character_it_measured(tmp_path):

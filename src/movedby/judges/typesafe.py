@@ -28,7 +28,12 @@ from movedby.result import Err, Ok, Result
 # TypeSafe's models page, read 2026-12-06: jev-1.14.0 costs USD 0.042 per million input tokens and
 # output tokens are free. Until 0.2.0 this was a flat 0.012 US cents a call, the betlab101 pilot's
 # average for its own, longer states; on the tutorial's states that was three to four times too much.
-PRICE = Price(per_input_token=0.042 / 1_000_000)
+#
+# The quote's bound, measured 2026-12-06 on 396 billed calls of the shipped ledgers and on 177 of
+# a case of the same day: Jev bills about 220 tokens with every call and about 0.4 for each character
+# of the request, so 0.5 a character alone was under every call with few facts (0.92 a character on a
+# state with none). 260 and 0.45 hold every one of those calls, the closest by 31 tokens.
+PRICE = Price(per_input_token=0.042 / 1_000_000, tokens_per_call=260, tokens_per_char=0.45)
 
 
 @dataclass(frozen=True)
