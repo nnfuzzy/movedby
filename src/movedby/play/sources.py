@@ -11,6 +11,10 @@ The request and answer shapes are the providers' own, as their pages gave them o
 at basic depth (the advanced depth costs double and is never asked), Firecrawl's v2
 search with the `news` source, and Hacker News through Algolia's search by date.
 
+A fetch holds at most the count that was asked for and keeps each item's entry as the
+provider gave it. A provider may give an item no snippet at all: Serper's news answer to a
+one-word query on 2026-12-06 had a title, a link, a date and a source, and nothing else to read.
+
 A key is read from the process environment and is sent only in its provider's header.
 It is not written to a saved fetch, a request preview or an error. Hacker News needs none.
 """
@@ -150,7 +154,7 @@ def parse(provider: str, body: Mapping, now: datetime) -> Result[list[Item], str
         raw = raw if isinstance(raw, str) and raw.strip() else None
         published, by = dated(raw, url, today, rule)
         items.append(Item(title=title, snippet=snippet[:SNIPPET], source=source or host(url), url=url,
-                          published=published, dated_by=by, raw_date=raw))
+                          published=published, dated_by=by, raw_date=raw, raw=dict(entry)))
     return Ok(items)
 
 
@@ -211,6 +215,8 @@ def fetch(provider: str, query: str, start: str, end: str, count: int = 10, *, a
             return Err(f"{provider}: {reason}")
     match parse(provider, body, moment):
         case Ok(items):
-            return Ok(new(provider, query, start, end, guard, moment, items))
+            # A provider can return more than it was asked for (Serper: ten for a count of eight). The
+            # fetch holds the count that was asked, the first ones in the provider's order, and says so.
+            return Ok(new(provider, query, start, end, guard, moment, items[:count], returned=len(items)))
         case Err() as unreadable:
             return unreadable

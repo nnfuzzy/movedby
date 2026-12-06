@@ -8,7 +8,8 @@ fetched again: what a provider returns today it does not return tomorrow.
     state = news.state(fetch)                   # {"news": [...]} newest first, four fields an item
 
 An item in the state has four fields: `published`, `source`, `title`, `snippet`. Its URL
-stays in the saved fetch and is not sent to a judge.
+stays in the saved fetch and is not sent to a judge. So does the provider's own entry
+(`raw`), whole: what a provider said can be looked at again without asking it again.
 
 **The as-of date.** A fetch carries one. An item dated after it cannot be kept: a state
 that holds the outcome it is asked about explains nothing. An item nobody could date can
@@ -55,6 +56,7 @@ class Item:
     dated_by: str  # one of RULES
     raw_date: str | None = None  # what the provider said, as it said it
     kept: bool = False
+    raw: Mapping | None = None  # the provider's own entry, whole; None in a file saved before it was kept
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +68,7 @@ class Fetch:
     as_of: str  # no item dated after this day can be kept
     fetched_at: str  # UTC, to the second
     items: tuple[Item, ...]
+    returned: int | None = None  # how many items the provider's answer held; more than `items` when it was cut
 
 
 # --- dating ---------------------------------------------------------------------------------------------
@@ -137,11 +140,12 @@ def blocked(item: Item, as_of: str) -> bool:
 
 
 def new(provider: str, query: str, start: str, end: str, as_of: str, now: datetime,
-        items: Sequence[Item]) -> Fetch:
+        items: Sequence[Item], returned: int | None = None) -> Fetch:
     """A fetch as it comes back: every item the guard allows is kept, so nothing is picked by default."""
     stamp = now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     return Fetch(provider, query, start, end, as_of, stamp,
-                 tuple(replace(i, kept=not blocked(i, as_of)) for i in items))
+                 tuple(replace(i, kept=not blocked(i, as_of)) for i in items),
+                 len(items) if returned is None else returned)
 
 
 def keep(fetch: Fetch, numbers: Sequence[int]) -> Result[Fetch, str]:
@@ -209,13 +213,14 @@ def into(case: Mapping, fetch: Fetch, key: str = "news") -> Result[dict, str]:
 
 TOP = ("provider", "query", "from", "to", "as_of", "fetched_at", "items")
 FIELDS = ("title", "snippet", "source", "url", "published", "dated_by", "raw_date", "kept")
+SAVED = (*FIELDS, "raw")  # `raw` and the fetch's `returned` came later: a file without them still loads
 
 
 def dump(fetch: Fetch) -> str:
     """The fetch as the text of its file: the same fetch always gives the same bytes."""
-    items = [{name: getattr(i, name) for name in FIELDS} for i in fetch.items]
+    items = [{name: getattr(i, name) for name in SAVED} for i in fetch.items]
     out = {"provider": fetch.provider, "query": fetch.query, "from": fetch.start, "to": fetch.end,
-           "as_of": fetch.as_of, "fetched_at": fetch.fetched_at, "items": items}
+           "as_of": fetch.as_of, "fetched_at": fetch.fetched_at, "returned": fetch.returned, "items": items}
     return json.dumps(out, indent=1, ensure_ascii=False) + "\n"
 
 
@@ -250,7 +255,10 @@ def item_of(n: int, raw: object, problems: list[str]) -> Item | None:
     if not isinstance(raw["kept"], bool) or not (raw["raw_date"] is None or isinstance(raw["raw_date"], str)):
         problems.append(f"item {n}: `kept` is not true or false, or `raw_date` is not text")
         return None
-    return Item(**{name: raw[name] for name in FIELDS})
+    if not (raw.get("raw") is None or isinstance(raw["raw"], dict)):
+        problems.append(f"item {n}: `raw` is not an object")
+        return None
+    return Item(**{name: raw[name] for name in FIELDS}, raw=raw.get("raw"))
 
 
 def load(path: Path) -> Result[Fetch, str]:
@@ -275,6 +283,9 @@ def load(path: Path) -> Result[Fetch, str]:
             problems.append(f"`{name}` is not a day (YYYY-MM-DD)")
     if not isinstance(raw["items"], list):
         problems.append("`items` is not a list")
+    returned = raw.get("returned")
+    if not (returned is None or (isinstance(returned, int) and not isinstance(returned, bool))):
+        problems.append("`returned` is not a number")
     if problems:
         return Err(f"{path} is not a saved fetch: " + "; ".join(problems))
     items = [item_of(n, entry, problems) for n, entry in enumerate(raw["items"], 1)]
@@ -284,7 +295,7 @@ def load(path: Path) -> Result[Fetch, str]:
     if problems:
         return Err(f"{path} is not a saved fetch: " + "; ".join(problems))
     return Ok(Fetch(raw["provider"], raw["query"], raw["from"], raw["to"], raw["as_of"], raw["fetched_at"],
-                    tuple(i for i in items if i is not None)))
+                    tuple(i for i in items if i is not None), returned))
 
 
 # --- saying it -----------------------------------------------------------------------------------------------------
@@ -308,6 +319,9 @@ def table(fetch: Fetch) -> str:
              for line in cells]
     kept = sum(i.kept for i in fetch.items)
     foot = f"Kept: {kept} of {len(fetch.items)}. The state holds the kept items, newest first."
+    if fetch.returned is not None and fetch.returned > len(fetch.items):
+        foot += (f" {fetch.provider} returned {fetch.returned} items for a count of {len(fetch.items)}: "
+                 "the first of them are here.")
     if fetch.items and all(blocked(i, fetch.as_of) for i in fetch.items):
         foot += f" Every item is dated after {fetch.as_of}: fetch again with a range that ends on that day."
     return "\n".join([head, *lines, foot])
