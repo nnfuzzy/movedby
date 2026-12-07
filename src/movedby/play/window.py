@@ -370,7 +370,9 @@ class Play(QMainWindow):
             self.asked_of[name].setChecked(drafts.needs(self.judges[name]) is None)
             self.asked_of[name].toggled.connect(lambda _: self.refresh())
             row.addWidget(self.asked_of[name])
-        row.addStretch(1)
+        row.addSpacing(14)
+        self.keys_note = label("", "note")  # which keys are missing: words that wrap, so they never widen the window
+        row.addWidget(self.keys_note, 1)
         column.addLayout(row)
         self.table = table(COLUMNS, [])
         self.table.setToolTip(NAMES_NOTHING)
@@ -495,14 +497,19 @@ class Play(QMainWindow):
         self.more.setText(f"This case has {q.others} more question(s). They are sent as they are; "
                           "the window edits the first." if q.others else "")
         self.more.setVisible(bool(q.others))
+        keyless = []
         for name, tick in self.asked_of.items():
             missing = drafts.needs(self.judges[name])
-            tick.setText(name if missing is None else f"{name}: no key in the environment ({missing})")
+            tick.setToolTip("" if missing is None else f"no key in the environment ({missing}): {name} cannot be asked")
+            if missing is not None:
+                keyless.append(f"{name} ({missing})")
             if missing is not None and tick.isChecked():
                 tick.blockSignals(True)
                 tick.setChecked(False)
                 tick.blockSignals(False)
             tick.setEnabled(idle and missing is None)
+        self.keys_note.setText(f"No key in the environment for {', '.join(keyless)}: not asked. "
+                               "A row still reads what the ledger holds." if keyless else "")
 
         problem = ""
         everyone: list[Row] = []

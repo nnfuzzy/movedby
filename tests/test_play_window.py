@@ -131,8 +131,9 @@ def test_a_judge_or_a_provider_without_its_key_cannot_be_chosen(tmp_path, app, m
         assert list(w.asked_of) == ["jev", "kairos", "decisions"]
         for name, box in w.asked_of.items():
             assert not box.isEnabled() and not box.isChecked(), name
-            assert "no key in the environment" in box.text()
-        assert "TYPESAFE_API_KEY" in w.asked_of["jev"].text()
+            assert box.text() == name and "no key in the environment" in box.toolTip()
+        assert "No key in the environment for jev (TYPESAFE_API_KEY)" in w.keys_note.text()
+        assert "TYPESAFE_API_KEY" in w.asked_of["jev"].toolTip()
         assert not w.once_button.isEnabled() and not w.floors_button.isEnabled()
         offered = {w.provider.itemText(i): bool(w.provider.model().item(i).isEnabled())
                    for i in range(w.provider.count())}
