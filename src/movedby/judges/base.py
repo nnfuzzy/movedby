@@ -8,7 +8,7 @@ a probability.
 
 import math
 import os
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -86,6 +86,19 @@ class Price:
         return self.per_call is not None or self.per_input_token is not None
 
 
+@dataclass(frozen=True, slots=True)
+class Limits:
+    """What one request to a judge may hold, as its vendor states it. None: no limit is stated.
+
+    A judge carries its own as `limits`; a judge without the field states none. `explain` and
+    `movedby compare` read them there and refuse a case that breaks one, before any call.
+    """
+
+    questions: int | None = None
+    options: tuple[int, int] | None = None  # of a choice
+    levels: tuple[int, int] | None = None  # of a score
+
+
 class Judge(Protocol):
     """A judge. `name` and `price` are read-only, so a frozen dataclass is one."""
 
@@ -100,6 +113,32 @@ class Judge(Protocol):
     def send(self, request: Mapping) -> Result[dict, AskError]: ...
 
     def parse(self, body: Mapping) -> Result[Served, AskError]: ...
+
+
+def cannot(judge: Judge, questions: Mapping, who: str | None = None) -> str | None:
+    """The stated limit of `judge` that `questions` break, in words; None when there is none.
+
+    Counts only. A request that is too long in tokens cannot be seen from here and comes back
+    as the provider's own refusal. `who` is the name to say it with, the judge's own by default.
+    """
+    limits = getattr(judge, "limits", None)
+    if limits is None:
+        return None
+    who = who or judge.name
+    if limits.questions is not None and len(questions) > limits.questions:
+        return f"{who} takes at most {limits.questions} questions in one request; this case asks {len(questions)}"
+    for name, q in questions.items():
+        criteria = q.get("criteria") if isinstance(q, Mapping) else None
+        match q.get("type") if isinstance(q, Mapping) else None:
+            case "choice" if limits.options is not None and isinstance(criteria, Mapping):
+                low, high = limits.options
+                if not low <= len(criteria) <= high:
+                    return f"{who} takes {low} to {high} options in a choice; `{name}` has {len(criteria)}"
+            case "score" if limits.levels is not None and isinstance(criteria, Sequence):
+                low, high = limits.levels
+                if not low <= len(criteria) <= high:
+                    return f"{who} takes {low} to {high} levels in a score; `{name}` has {len(criteria)}"
+    return None
 
 
 def ask(judge: Judge, state: Mapping, questions: Mapping) -> Result[Served, AskError]:

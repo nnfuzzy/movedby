@@ -382,11 +382,12 @@ def said_case(case: Case, target: Target, only: Sequence[str] | None = None) -> 
 def groups(judge: Judge, case: Case) -> list[tuple[str, ...]]:
     """The facts whose side questions go into one request: all of them, or as few groups as the judge allows.
 
-    A judge may take a limited number of questions in a request (`max_questions`; Kairos takes
-    eight). The case's own questions go into every request, the side questions fill the rest.
+    A judge may take a limited number of questions in a request (`judge.limits.questions`; Kairos
+    takes eight). The case's own questions go into every request, the side questions fill the rest.
     """
     facts = tuple(case.players)
-    limit = getattr(judge, "max_questions", None)
+    limits = getattr(judge, "limits", None)
+    limit = limits.questions if limits is not None else None
     if limit is None or len(case.questions) + len(facts) <= limit:
         return [facts]
     room = limit - len(case.questions)

@@ -269,22 +269,29 @@ def test_a_bad_case_is_refused_before_anything_is_quoted(tmp_path):
 
 
 def test_a_case_with_more_questions_than_the_judge_takes_is_refused_before_any_call(tmp_path):
-    from dataclasses import dataclass
-
-    @dataclass(frozen=True)
-    class Capped(Function):
-        max_questions: int | None = 2
+    from movedby.judges import Limits
 
     calls = []
-    inner = scorer(calls)
-    judge = Capped(inner.fn, name="capped", version="1")
+    judge = Function(scorer(calls).fn, name="capped", version="1", limits=Limits(questions=2))
     three = Case(STATE, FACTS, {**CASE.questions, "b": {"type": "noul", "instructions": "?"},
                                 "c": {"type": "noul", "instructions": "?"}})
     problems = err(explain(judge, three, P("yes"), Exact(), ledger=tmp_path / "l.jsonl", line=0.05, pay=True)).problems
-    assert problems == ("capped takes at most 2 questions in a request, and this case asks 3",)
+    assert problems == ("capped takes at most 2 questions in one request; this case asks 3",)
     assert calls == [] and not (tmp_path / "l.jsonl").exists()
     two = Case(STATE, FACTS, {**CASE.questions, "b": {"type": "noul", "instructions": "?"}})
     assert isinstance(ok(explain(judge, two, P("yes"), Exact(), ledger=tmp_path / "l.jsonl", line=0.05)), Quote)
+
+
+def test_a_choice_with_more_options_than_the_judge_takes_is_refused_before_any_call(tmp_path):
+    from movedby.judges import Limits
+
+    calls = []
+    judge = Function(scorer(calls).fn, name="narrow", version="1", limits=Limits(options=(2, 3)))
+    pick = {"type": "choice", "instructions": "?", "criteria": {f"o{i}": f"option {i}" for i in range(4)}}
+    wide = Case(STATE, FACTS, {**CASE.questions, "pick": pick})
+    problems = err(explain(judge, wide, P("yes"), Exact(), ledger=tmp_path / "l.jsonl", line=0.05, pay=True)).problems
+    assert problems == ("narrow takes 2 to 3 options in a choice; `pick` has 4",)
+    assert calls == [] and not (tmp_path / "l.jsonl").exists()
 
 
 # --- the explanation carries what it rests on --------------------------------------------

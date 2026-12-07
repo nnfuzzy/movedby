@@ -3,6 +3,7 @@
 from movedby.judges.base import (
     AskError,
     Judge,
+    Limits,
     Malformed,
     Missing,
     ModelMoved,
@@ -11,6 +12,7 @@ from movedby.judges.base import (
     Served,
     Transport,
     ask,
+    cannot,
 )
 from movedby.judges.decisions import Decisions
 from movedby.judges.function import Function
@@ -23,6 +25,7 @@ __all__ = [
     "Function",
     "Judge",
     "Kairos",
+    "Limits",
     "Malformed",
     "Missing",
     "ModelMoved",
@@ -32,4 +35,5 @@ __all__ = [
     "Transport",
     "TypeSafe",
     "ask",
+    "cannot",
 ]

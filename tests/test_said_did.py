@@ -8,7 +8,6 @@ import importlib.util
 import json
 import shutil
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -975,11 +974,11 @@ def test_the_chat_models_account_is_the_recorded_one(paid_account):
 # --- a judge that takes a limited number of questions in a request ---------------------------------
 
 
-@dataclass(frozen=True)
-class Capped(Function):
-    """A function judge that, like Kairos, takes a limited number of questions in one request."""
+def capped(fn, name="sayer"):
+    """A function judge that, like Kairos, takes eight questions in one request."""
+    from movedby.judges import Limits
 
-    max_questions: int | None = 8
+    return Function(fn, name=name, version="1", limits=Limits(questions=8))
 
 
 def test_a_judge_without_a_limit_is_asked_every_side_question_in_one_request(sd):
@@ -987,15 +986,14 @@ def test_a_judge_without_a_limit_is_asked_every_side_question_in_one_request(sd)
 
     judge = Function(Sayer({}), name="sayer", version="1")
     assert sd.groups(judge, nvidia.case()) == [tuple(nvidia.case().players)]
-    capped = Capped(Sayer({}), name="sayer", version="1")
-    assert sd.groups(capped, planted_case("single").case) == [("4", "3", "2", "1")]  # five questions fit
+    assert sd.groups(capped(Sayer({})), planted_case("single").case) == [("4", "3", "2", "1")]  # five questions fit
 
 
 def test_a_judge_that_takes_eight_questions_gets_eleven_side_questions_in_two_requests(sd):
     import nvidia
 
     case = nvidia.case()
-    got = sd.groups(Capped(Sayer({}), name="sayer", version="1"), case)
+    got = sd.groups(capped(Sayer({})), case)
     assert [len(g) for g in got] == [6, 5]
     assert tuple(f for g in got for f in g) == tuple(case.players)  # every fact once, in the case's order
     for group in got:
@@ -1009,7 +1007,7 @@ def test_kairos_takes_eight_questions_and_its_said_requests_on_the_nvidia_case_k
 
     from movedby.judges import Kairos
 
-    assert Kairos().max_questions == 8
+    assert Kairos().limits.questions == 8
     assert all(1 + len(g) <= 8 for g in sd.groups(Kairos(), nvidia.case()))
 
 
@@ -1027,7 +1025,7 @@ def test_a_limited_judge_is_asked_ten_calls_a_request_and_every_fact_ten_times(s
                 for q in questions if q.startswith("said:")}
         return out
 
-    judge = Capped(fn, name="capped", version="1")
+    judge = capped(fn, name="capped")
     quote = sd.ask_said(judge, case, nvidia.TARGET, ledger=tmp_path / "said.jsonl").value
     assert isinstance(quote, Quote) and quote.calls == 20
     rows = sd.ask_said(judge, case, nvidia.TARGET, ledger=tmp_path / "said.jsonl", pay=True).value

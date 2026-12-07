@@ -15,6 +15,7 @@ import httpx
 from movedby.answers import Answer, NoulAnswer, Refusal
 from movedby.judges.base import (
     AskError,
+    Limits,
     Malformed,
     ModelMoved,
     Price,
@@ -68,6 +69,7 @@ class Decisions:
     client: httpx.Client | None = field(default=None, repr=False, compare=False)
     name: str = "decisions"
     price: Price = PRICE
+    limits: Limits = Limits(questions=400, levels=(2, 10))  # OpenAI's Decisions guide, read 2026-12-06
 
     def request(self, state: Mapping, questions: Mapping) -> dict:
         body = {"model": self.model, "input": canonical(state),  # sorted keys, as Elixir sends it
