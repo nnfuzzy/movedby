@@ -10,6 +10,9 @@
     movedby news show FETCH.json           the saved items, numbered, with how each was dated
     movedby news keep FETCH.json 1 3       tick exactly these items (--all: every one the as-of date allows)
     movedby news state FETCH.json          the kept items as a state; --into CASE.json writes them into a case file
+    movedby play [CASE.json]               the playground's window: a state pasted, opened or built from fetched
+                                           news, one question, the three judges side by side, the desk a click
+                                           away. Opening asks nothing; a button asks what its label says
     movedby desk CASE.json                 the case and its ledger in a window that reads and never asks
     movedby desk CASE.json --pay           the same window with the bill as a button; a click asks its calls
                                            (needs the extra: pip install "movedby[desk]")
@@ -24,6 +27,7 @@ from movedby.casefile import load
 from movedby.controls import CASES, planted, verdict
 from movedby.estimators import Exact
 from movedby.judges import Decisions, Judge, Kairos, TypeSafe
+from movedby.play import draft_at as play_draft
 from movedby.play import model as play
 from movedby.play import news, sources
 from movedby.report import as_json, problem_text, quote_text, text, verdict_text
@@ -84,6 +88,10 @@ def parser() -> argparse.ArgumentParser:
     state.add_argument("fetch", type=Path)
     state.add_argument("--key", default="news", help="the state's field the items go under")
     state.add_argument("--into", type=Path, metavar="CASE.json", help="write them into this case file")
+    playground = sub.add_parser("play", help="the playground's window: a state, one question, three judges; "
+                                             "asks nothing without a click")
+    playground.add_argument("case", type=Path, nargs="?", help="a case file or a bare state; or where a new case "
+                                                               "will lie")
     desk = sub.add_parser("desk", help="a case file and its ledger in a window; asks nothing without --pay and a click")
     desk.add_argument("case", type=Path)
     desk.add_argument("--pay", action="store_true", help="show the bill as a button; a click asks its calls")
@@ -104,6 +112,22 @@ def run_desk(args) -> int:
         return open_spec(spec, pay=args.pay)
     except ImportError as missing:
         print(f'the desk needs Qt and matplotlib ({missing}): pip install "movedby[desk]"', file=sys.stderr)
+        return 1
+
+
+def run_play(args) -> int:
+    """The playground on a case file, a bare state, or nothing. Qt is imported only here, and only for this command."""
+    match play_draft(args.case):
+        case Err(reason):
+            return fail(reason)
+        case Ok(draft):
+            pass
+    try:
+        from movedby.play.window import run
+
+        return run(draft)
+    except ImportError as missing:
+        print(f'the playground needs Qt and matplotlib ({missing}): pip install "movedby[desk]"', file=sys.stderr)
         return 1
 
 
@@ -283,6 +307,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_compare(args)
         case "news":
             return run_news(args)
+        case "play":
+            return run_play(args)
         case "desk":
             return run_desk(args)
     return 2
