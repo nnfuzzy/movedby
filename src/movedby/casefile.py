@@ -19,7 +19,7 @@
     }
 
 `load(path)` is `Ok(Spec)` or `Err(BadCase)` with every problem at once; it does not raise
-on a malformed file.
+on a malformed file. `spec_of(content, path)` is the same for content that is already read.
 
 A case file is trusted input: a `function` judge names a Python module, and loading the
 file imports it. Do not run a case file you would not run as a script.
@@ -207,6 +207,12 @@ def load(path: Path) -> Result[Spec, BadCase]:
         raw = json.loads(path.read_text())
     except (OSError, UnicodeError, json.JSONDecodeError) as e:  # unreadable, not text, not JSON
         return Err(BadCase((f"{path}: {e}",)))
+    return spec_of(raw, path)
+
+
+def spec_of(raw: object, path: Path) -> Result[Spec, BadCase]:
+    """A case file's content as a spec. `path` is where the file is, or would be: its ledger lies next to it."""
+    path = Path(path)
     if not isinstance(raw, dict):
         return Err(BadCase((f"{path}: a case file is one JSON object, not {type(raw).__name__}",)))
     problems: list[str] = []

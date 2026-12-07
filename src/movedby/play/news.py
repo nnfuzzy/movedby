@@ -317,11 +317,16 @@ def table(fetch: Fetch) -> str:
     widths = [max(len(line[c]) for line in cells) for c in range(5)]
     lines = ["  ".join([*(cell.ljust(w) for cell, w in zip(line[:5], widths, strict=True)), line[5]]).rstrip()
              for line in cells]
+    return "\n".join([head, *lines, foot(fetch)])
+
+
+def foot(fetch: Fetch) -> str:
+    """What stands under the items: how many are kept, and what the reader should know about the fetch."""
     kept = sum(i.kept for i in fetch.items)
-    foot = f"Kept: {kept} of {len(fetch.items)}. The state holds the kept items, newest first."
+    said = f"Kept: {kept} of {len(fetch.items)}. The state holds the kept items, newest first."
     if fetch.returned is not None and fetch.returned > len(fetch.items):
-        foot += (f" {fetch.provider} returned {fetch.returned} items for a count of {len(fetch.items)}: "
+        said += (f" {fetch.provider} returned {fetch.returned} items for a count of {len(fetch.items)}: "
                  "the first of them are here.")
     if fetch.items and all(blocked(i, fetch.as_of) for i in fetch.items):
-        foot += f" Every item is dated after {fetch.as_of}: fetch again with a range that ends on that day."
-    return "\n".join([head, *lines, foot])
+        said += f" Every item is dated after {fetch.as_of}: fetch again with a range that ends on that day."
+    return said

@@ -211,21 +211,31 @@ def bill(q: Quote) -> str:
     return quote_text(q)
 
 
-def table(rows: Sequence[Row], target: Target) -> str:
-    """The rows as text: a heading, a header, one line a judge, and what the table does not do."""
-    cells = [("judge", "served as", "answer", "the same request again", "the same facts in other orders", "the bill")]
+COLUMNS = ("judge", "served as", "answer", "the same request again", "the same facts in other orders", "the bill")
+
+
+def cells(rows: Sequence[Row]) -> tuple[list[tuple[str, ...]], list[str]]:
+    """One line of six cells a judge, and one note for each judge that had trouble."""
+    lines: list[tuple[str, ...]] = []
     notes = []
     for row in rows:
         if row.refusal is not None:
-            cells.append((row.judge, "-", "-", "-", "-", f"not asked: {row.refusal}"))
+            lines.append((row.judge, "-", "-", "-", "-", f"not asked: {row.refusal}"))
             continue
-        cells.append((row.judge, ", ".join(row.served) or "-", "-" if row.answer is None else f"{row.answer:.2f}",
+        lines.append((row.judge, ", ".join(row.served) or "-", "-" if row.answer is None else f"{row.answer:.2f}",
                       again(row), others(row), bill(row.quote)))
         if row.problem is not None:
             notes.append(f"{row.judge}: {row.problem}")
-    widths = [max(len(line[i]) for line in cells) for i in range(5)]
+    return lines, notes
+
+
+def table(rows: Sequence[Row], target: Target) -> str:
+    """The rows as text: a heading, a header, one line a judge, and what the table does not do."""
+    body, notes = cells(rows)
+    cells_ = [COLUMNS, *body]
+    widths = [max(len(line[i]) for line in cells_) for i in range(5)]
     lines = ["  ".join([*(c.ljust(w) for c, w in zip(line[:5], widths, strict=True)), line[5]]).rstrip()
-             for line in cells]
+             for line in cells_]
     head = f"{named(target)}: the answer with every fact, judge by judge"
     return "\n".join([head, *lines, *notes, FOOT])
 

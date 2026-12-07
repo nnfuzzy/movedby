@@ -205,6 +205,38 @@ Fetched titles and snippets are other people's text. A saved fetch is a working 
 
 From Python: `movedby.play.sources.fetch(provider, query, start, end)` returns the fetch, and `movedby.play.news` has `keep`, `state`, `into`, `dump` and `load`.
 
+### The playground's window
+
+```bash
+pip install "movedby[desk]"
+movedby play                 # an empty case
+movedby play case.json       # a case file, a bare state, or where a new case will lie
+```
+
+![The playground on an invented case: a state with one price sentence and three invented news items, a table of four fetched items of which one is dated after the as-of day and cannot be ticked, a choice question with the request a judge is sent for it, three rows for three rules with their answers, repeats and other orders, and the desk's button under them](https://raw.githubusercontent.com/nnfuzzy/movedby/main/docs/play.png)
+
+The picture is drawn by `tools/play_picture.py` from invented news and three Python rules. No vendor's model answered anything in it.
+
+`movedby play` puts `compare`, `news` and the desk behind one window, read from top to bottom:
+
+- **The state.** A JSON object, pasted and taken, or opened from a file. A movedby case file brings its facts, its question and its plan. A bare state has no facts, so each of its top-level fields becomes one and each item of a top-level list becomes one.
+- **News into the state.** One request to a provider fills a table of items with a tick each. The ticked items are the state's `news`, each a fact. An item dated after the as-of day is listed and cannot be ticked. The fetch is saved beside the case, and a later fetch moves it aside and does not write over it.
+- **The question.** One typed question (yes/no, choice, score) and, under it, the request each judge is sent for it; for Decisions that is the translated one. A case with several questions still loads; the window edits the first and sends the others as they are.
+- **The judges.** `movedby compare`'s table, cell for cell. "Ask once" is one call a judge, "The floors" the same request again and in other orders. A button's label is its quote. Only the ticked judges are asked; every judge's row still reads what the ledger holds.
+- **The desk.** The case opens in the desk for one judge. What moved an answer is the desk's work, and the desk's own button pays for it.
+
+What the window holds to:
+
+- **Nothing without a click.** Opening, importing, pasting, ticking and typing ask no judge and no provider. Three buttons ask: the two pay buttons and Fetch.
+- **A place first.** Nothing can be asked or fetched before the case has a place on disk (Save as…). The case file is written before a paid click, so what was asked is what the file says.
+- **A stale quote asks nothing.** A click on a pay button whose quote is no longer the case's shows the new quote and stops there.
+- **No field for a key.** Keys are read from the environment. A judge or a provider without its key cannot be chosen.
+- **Stop is the library's stop.** Stop, or closing the window, starts no further call; the calls on their way are written, and the buttons quote what is left.
+
+Not in the window: more than one question to edit, images, Firecrawl's reading of a whole article, and a schedule. The window's tests run offscreen against Python rules and an invented fetch; no vendor and no provider was asked through the window in any test.
+
+From Python: `movedby.play.show(path)` opens it, and `movedby.play.draft` is the case while it is put together, as plain values (`taken`, `fetched`, `ticked`, `asked`, `spec`, `save`).
+
 ## The desk
 
 ```bash
@@ -389,6 +421,7 @@ uv run mypy src/movedby       # the package ships py.typed
 uv run movedby desk tutorial/nvidia-jev.json   # the reading window on a shipped ledger; asks nothing
 uv run python tools/desk_picture.py docs/desk.png                   # the README's picture of the desk, rebuilt
 uv run python tools/desk_picture.py docs/desk-pay.png nvidia jev 60 # and the one with the bill as a button
+uv run python tools/play_picture.py docs/play.png                   # the playground, from invented news and three rules
 uv run pytest -m live         # opt-in and paid: the planted `single` case on Jev, Kairos and Decisions; a judge without its key is skipped
 ```
 
