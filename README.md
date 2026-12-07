@@ -213,20 +213,23 @@ movedby play                 # an empty case
 movedby play case.json       # a case file, a bare state, or where a new case will lie
 ```
 
-![The playground on an invented case: a state with one price sentence and three invented news items, a table of four fetched items of which one is dated after the as-of day and cannot be ticked, a choice question with the request a judge is sent for it, three rows for three rules with their answers, repeats and other orders, and the desk's button under them](https://raw.githubusercontent.com/nnfuzzy/movedby/main/docs/play.png)
+![The playground on an invented case, the tab "The state": the state as JSON on the left; on the right a table of four fetched items of which one is dated after the as-of day and cannot be ticked; under the tabs one line that says what the case holds, three rows for three rules with their answers, repeats and other orders, the two pay buttons and the desk's button](https://raw.githubusercontent.com/nnfuzzy/movedby/main/docs/play.png)
 
-The picture is drawn by `tools/play_picture.py` from invented news and three Python rules. No vendor's model answered anything in it.
+![The same window on the tab "The question": the id, the type and the target's option, the instructions and the criteria on the left, the request one rule is sent on the right; the judges' pane under the tabs is unchanged](https://raw.githubusercontent.com/nnfuzzy/movedby/main/docs/play-question.png)
 
-`movedby play` puts `compare`, `news` and the desk behind one window, read from top to bottom:
+Both pictures are drawn by `tools/play_picture.py` at 1,280 × 800 from invented news and three Python rules. No vendor's model answered anything in them.
 
-- **The state.** A JSON object, pasted and taken, or opened from a file. A movedby case file brings its facts, its question and its plan. A bare state has no facts, so each of its top-level fields becomes one and each item of a top-level list becomes one.
-- **News into the state.** One request to a provider fills a table of items with a tick each. The ticked items are the state's `news`, each a fact. An item dated after the as-of day is listed and cannot be ticked. The fetch is saved beside the case (`case.fetch.json` for `case.json`; a fetch that `movedby news` saved there under another name is found by the news it holds), and a later fetch moves it aside and does not write over it.
-- **The question.** One typed question (yes/no, choice, score) and, under it, the request each judge is sent for it; for Decisions that is the translated one. A case with several questions still loads; the window edits the first and sends the others as they are.
-- **The judges.** `movedby compare`'s table, cell for cell. "Ask once" is one call a judge, "The floors" the same request again and in other orders. A button's label is its quote. Only the ticked judges are asked; every judge's row still reads what the ledger holds.
+`movedby play` puts `compare`, `news` and the desk behind one window: two tabs above, the judges always on screen below.
+
+- **The state** (first tab, left). A JSON object, pasted and taken, or opened from a file. A movedby case file brings its facts, its question and its plan. A bare state has no facts, so each of its top-level fields becomes one and each item of a top-level list becomes one.
+- **News into the state** (first tab, right). One request to a provider fills a table of items with a tick each. The ticked items are the state's `news`, each a fact. An item dated after the as-of day is listed and cannot be ticked. The fetch is saved beside the case (`case.fetch.json` for `case.json`; a fetch that `movedby news` saved there under another name is found by the news it holds), and a later fetch moves it aside and does not write over it.
+- **The question** (second tab). One typed question (yes/no, choice, score) and, beside it, the request each judge is sent for it; for Decisions that is the translated one. A case with several questions still loads; the window edits the first and sends the others as they are.
+- **The judges** (under the tabs, whichever is open). One line says what the case holds: its facts, its news, its question and what is read from the answer. Under it, `movedby compare`'s table, cell for cell. "Ask once" is one call a judge, "The floors" the same request again and in other orders. A button's label is its quote. Only the ticked judges are asked; every judge's row still reads what the ledger holds.
 - **The desk.** The case opens in the desk for one judge. What moved an answer is the desk's work, and the desk's own button pays for it.
 
 What the window holds to:
 
+- **Nothing to scroll to.** The window opens no larger than the screen has room for and cannot be made smaller than its layout needs. A test holds that at 1,280 × 800, 1,470 × 860 and 1,710 × 1,000 every field, button and table lies inside the window, on both tabs. A table or a box that holds more than fits scrolls inside itself. The test runs offscreen and does not see what a desktop draws around the window.
 - **Nothing without a click.** Opening, importing, pasting, ticking and typing ask no judge and no provider. Three buttons ask: the two pay buttons and Fetch.
 - **A place first.** Nothing can be asked or fetched before the case has a place on disk (Save as…). The case file is written before a paid click, so what was asked is what the file says.
 - **A stale quote asks nothing.** A click on a pay button whose quote is no longer the case's shows the new quote and stops there.
@@ -422,6 +425,7 @@ uv run movedby desk tutorial/nvidia-jev.json   # the reading window on a shipped
 uv run python tools/desk_picture.py docs/desk.png                   # the README's picture of the desk, rebuilt
 uv run python tools/desk_picture.py docs/desk-pay.png nvidia jev 60 # and the one with the bill as a button
 uv run python tools/play_picture.py docs/play.png                   # the playground, from invented news and three rules
+uv run python tools/play_picture.py docs/play-question.png 1        # and its second tab
 uv run pytest -m live         # opt-in and paid: the planted `single` case on Jev, Kairos and Decisions; a judge without its key is skipped
 ```
 

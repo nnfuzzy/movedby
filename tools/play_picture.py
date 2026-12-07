@@ -1,6 +1,7 @@
 """The README's picture of the playground, drawn from an invented fetch and three rules. No judge or provider is asked.
 
-    uv run python tools/play_picture.py docs/play.png
+    uv run python tools/play_picture.py docs/play.png        # the first tab: the state and the news
+    uv run python tools/play_picture.py docs/play-question.png 1   # the second: the question
 
 The news is made up (`tests/play_cases.py`), and the three judges are Python rules with fixed
 answers, named as rules: no vendor's model answered anything in this picture. It shows the
@@ -42,7 +43,7 @@ def rule(name: str) -> Function:
     return Function(answer, name=name, version="picture")
 
 
-def main(out: Path) -> int:
+def main(out: Path, tab: int = 0) -> int:
     app = QApplication.instance() or QApplication([])
     with tempfile.TemporaryDirectory() as folder:
         draft = drafts.taken(drafts.blank(), TAPE).value
@@ -59,8 +60,9 @@ def main(out: Path) -> int:
                 app.processEvents()
                 time.sleep(0.005)
         window.place.setText("The case: ~/cases/invented/case.json")
-        page = window.area.widget()
-        window.resize(window.width(), page.sizeHint().height() + window.note.sizeHint().height() + 8)
+        window.show()
+        window.resize(1280, 800)
+        window.pages.setCurrentIndex(tab)
         app.processEvents()
         window.grab().save(str(out))
         window.close()
@@ -69,4 +71,4 @@ def main(out: Path) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(Path(sys.argv[1])))
+    sys.exit(main(Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 0))
