@@ -89,6 +89,28 @@ def test_opening_a_case_file_finds_the_fetch_saved_beside_it(tmp_path):
     assert again.fetch == saved.fetch
 
 
+def test_a_fetch_saved_under_a_name_of_its_own_is_found_when_it_holds_the_cases_news(tmp_path):
+    # `movedby news fetch --out` lets the reader name the file; the case's news says which fetch is its own
+    path = tmp_path / "case.json"
+    path.write_text(d.text(ok(d.fetched(Draft(RAW), FETCH))))
+    (tmp_path / "nvda.fetch.json").write_text(news.dump(FETCH))
+    other = replace(FETCH, query="another invented query", items=FETCH.items[:1])
+    (tmp_path / "other.fetch.json").write_text(news.dump(other))
+    found = ok(d.opened(path))
+    assert found.fetch == FETCH
+    assert "nvda.fetch.json" in found.said and "case.fetch.json" in found.said
+
+
+def test_a_fetch_that_does_not_hold_the_cases_news_is_not_taken_for_it(tmp_path):
+    path = tmp_path / "case.json"
+    path.write_text(d.text(ok(d.fetched(Draft(RAW), FETCH))))
+    (tmp_path / "other.fetch.json").write_text(news.dump(replace(FETCH, items=FETCH.items[:1])))
+    assert ok(d.opened(path)).fetch is None
+    for name in ("a.fetch.json", "b.fetch.json"):  # two that both hold it: neither is picked
+        (tmp_path / name).write_text(news.dump(FETCH))
+    assert ok(d.opened(path)).fetch is None
+
+
 def test_opening_a_bare_state_file_gives_a_case_without_a_place(tmp_path):
     path = tmp_path / "state.json"
     path.write_text('{"headlines": ["a rises"]}')

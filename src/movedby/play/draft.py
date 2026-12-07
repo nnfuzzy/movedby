@@ -141,6 +141,23 @@ def fetch_file(path: Path) -> Path:
     return path.with_name(f"{path.stem}.fetch.json")
 
 
+def named_otherwise(path: Path, raw: Mapping) -> tuple[Path, Fetch] | None:
+    """The one saved fetch in the case's folder whose kept items are the case's news, under whatever name.
+
+    `movedby news fetch --out` lets the reader name the file. Two files that both hold the news, or none, is None.
+    """
+    state = raw.get("state")
+    held = state.get("news") if isinstance(state, Mapping) else None
+    if not isinstance(held, list) or not held:
+        return None
+    found = []
+    for other in sorted(path.parent.glob("*.fetch.json")):
+        match news.load(other):
+            case Ok(fetch) if news.state(fetch)["news"] == held:
+                found.append((other, fetch))
+    return found[0] if len(found) == 1 else None
+
+
 def opened(path: Path) -> Result[Draft, str]:
     """The file at `path` as a draft: a case file with the fetch beside it, or a bare state without a place."""
     path = Path(path)
@@ -159,7 +176,11 @@ def opened(path: Path) -> Result[Draft, str]:
                                       "Choose a place for the case before anything is asked."))
     beside = fetch_file(path)
     if not beside.exists():
-        return Ok(Draft(raw, None, path))
+        own = named_otherwise(path, raw)
+        if own is None:
+            return Ok(Draft(raw, None, path))
+        return Ok(Draft(raw, own[1], path, f"{own[0].name} holds this case's news. It stays as it is; a tick is "
+                                            f"saved to {beside.name}."))
     match news.load(beside):
         case Ok(fetch):
             return Ok(Draft(raw, fetch, path))
