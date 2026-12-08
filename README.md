@@ -211,13 +211,16 @@ From Python: `movedby.play.sources.fetch(provider, query, start, end)` returns t
 pip install "movedby[desk]"
 movedby play                 # an empty case
 movedby play case.json       # a case file, a bare state, or where a new case will lie
+movedby play case.json --theme dusk   # the same window in the dark theme
 ```
 
 ![The playground on an invented case, the tab "The state": the state as JSON on the left; on the right a table of four fetched items of which one is dated after the as-of day and cannot be ticked; under the tabs one line that says what the case holds, three rows for three rules with their answers, repeats and other orders, the two pay buttons and the desk's button](https://raw.githubusercontent.com/nnfuzzy/movedby/main/docs/play.png)
 
 ![The same window on the tab "The question": the id, the type and the target's option, the instructions and the criteria on the left, the request one rule is sent on the right; the judges' pane under the tabs is unchanged](https://raw.githubusercontent.com/nnfuzzy/movedby/main/docs/play-question.png)
 
-Both pictures are drawn by `tools/play_picture.py` at 1,280 × 800 from invented news and three Python rules. No vendor's model answered anything in them.
+![The first tab again in the dark theme "dusk": slate paper, soft light words, the buttons that can be pressed light](https://raw.githubusercontent.com/nnfuzzy/movedby/main/docs/play-dusk.png)
+
+The three pictures are drawn by `tools/play_picture.py` at 1,280 × 800 from invented news and three Python rules. No vendor's model answered anything in them.
 
 `movedby play` puts `compare`, `news` and the desk behind one window: two tabs above, the judges always on screen below.
 
@@ -235,10 +238,11 @@ What the window holds to:
 - **A stale quote asks nothing.** A click on a pay button whose quote is no longer the case's shows the new quote and stops there.
 - **No field for a key.** Keys are read from the environment. A judge or a provider without its key cannot be chosen.
 - **Stop is the library's stop.** Stop, or closing the window, starts no further call; the calls on their way are written, and the buttons quote what is left.
+- **Two themes, by name.** `--theme house` is the light one and the default. `--theme dusk` is a dark one that is not black: slate paper and soft light words, for a window that stays open for hours. `MOVEDBY_THEME=dusk` in the environment says it once for both windows, and `--theme` wins over it. The desk takes the same word, and the desk opened from the playground wears the playground's theme, its charts included. Both themes are held to the same contrasts by a test, and a second test counts the pixels each window draws under each theme. What the platform draws itself (a tick's box, a scroll bar) is asked to follow the theme; that was looked at on one Mac and is in no test.
 
 Not in the window: more than one question to edit, images, Firecrawl's reading of a whole article, and a schedule. The window's tests run offscreen against Python rules and an invented fetch; no vendor and no provider was asked through the window in any test.
 
-From Python: `movedby.play.show(path)` opens it, and `movedby.play.draft` is the case while it is put together, as plain values (`taken`, `fetched`, `ticked`, `asked`, `spec`, `save`).
+From Python: `movedby.play.show(path, theme=movedby.theme.DUSK)` opens it (the theme is optional), and `movedby.play.draft` is the case while it is put together, as plain values (`taken`, `fetched`, `ticked`, `asked`, `spec`, `save`).
 
 ## The desk
 
@@ -426,6 +430,7 @@ uv run python tools/desk_picture.py docs/desk.png                   # the README
 uv run python tools/desk_picture.py docs/desk-pay.png nvidia jev 60 # and the one with the bill as a button
 uv run python tools/play_picture.py docs/play.png                   # the playground, from invented news and three rules
 uv run python tools/play_picture.py docs/play-question.png 1        # and its second tab
+uv run python tools/play_picture.py docs/play-dusk.png 0 dusk       # and the first tab in the dark theme
 uv run pytest -m live         # opt-in and paid: the planted `single` case on Jev, Kairos and Decisions; a judge without its key is skipped
 ```
 

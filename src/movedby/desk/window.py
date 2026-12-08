@@ -70,7 +70,7 @@ from movedby.report import pay_text, problem_text
 from movedby.result import Err
 from movedby.run import explain, scale_of
 from movedby.target import Target, named
-from movedby.theme import HOUSE, Theme
+from movedby.theme import HOUSE, Theme, dark
 
 MARGIN = 28
 LEDGER_ROWS = 12  # rows of the ledger on screen; the rest scrolls
@@ -92,6 +92,11 @@ def face(wanted: Sequence[str], last: str) -> str:
     """The first of `wanted` this machine has, as the charts choose theirs."""
     have = set(QFontDatabase.families())
     return next((name for name in wanted if name in have), last)
+
+
+def scheme(theme: Theme) -> Qt.ColorScheme:
+    """The drawing the platform is asked for, so what it draws itself (a tick's box, a scroll bar) fits the theme."""
+    return Qt.ColorScheme.Dark if dark(theme) else Qt.ColorScheme.Light
 
 
 def sheet(theme: Theme) -> str:
@@ -461,6 +466,7 @@ def run(spec: Spec, targets: Sequence[Target] | None = None, theme: Theme = HOUS
     """Open the desk on `spec` and stay until it is closed. With `pay` the bill is also a button."""
     existing = QApplication.instance()
     app = existing if isinstance(existing, QApplication) else QApplication(sys.argv[:1])
+    app.styleHints().setColorScheme(scheme(theme))
     desk = Desk(spec, targets, theme, pay=pay)
     OPEN.append(desk)
     desk.show()

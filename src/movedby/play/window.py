@@ -57,7 +57,7 @@ from PySide6.QtWidgets import (
 
 from movedby.desk import window as desk_window
 from movedby.desk.model import read
-from movedby.desk.window import MARGIN, ROW, Desk, face, fit, label, sheet, table
+from movedby.desk.window import MARGIN, ROW, Desk, face, fit, label, scheme, sheet, table
 from movedby.judges import Judge
 from movedby.ledger import load
 from movedby.play import draft as drafts
@@ -941,6 +941,7 @@ def run(draft: Draft | None = None, theme: Theme = HOUSE) -> int:
     """Open the playground on `draft`, or on an empty case, and stay until it is closed."""
     existing = QApplication.instance()
     app = existing if isinstance(existing, QApplication) else QApplication(sys.argv[:1])
+    app.styleHints().setColorScheme(scheme(theme))
     window = Play(draft, theme)
     OPEN.append(window)
     window.show()

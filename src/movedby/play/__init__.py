@@ -16,6 +16,7 @@ from movedby.judges import Limits
 from movedby.play.draft import Draft, blank, opened
 from movedby.play.model import Row, as_json, cannot, compare, table
 from movedby.result import Err, Ok, Result
+from movedby.theme import HOUSE, Theme
 
 __all__ = ["Draft", "Limits", "Row", "as_json", "cannot", "compare", "draft_at", "show", "table"]
 
@@ -31,7 +32,7 @@ def draft_at(path: Path | None) -> Result[Draft, str]:
     return opened(path)
 
 
-def show(path: Path | None = None) -> int:
+def show(path: Path | None = None, theme: Theme = HOUSE) -> int:
     """Open the playground and stay until it is closed. Opening asks nothing.
 
     Raises `ImportError` without the `desk` extra: Qt is imported here, and nowhere before.
@@ -44,4 +45,4 @@ def show(path: Path | None = None) -> int:
             pass
     from movedby.play.window import run
 
-    return run(draft)
+    return run(draft, theme)

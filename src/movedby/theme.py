@@ -8,7 +8,13 @@ direction is the side of zero it lies on, never its colour.
 This is the only module in the package that writes a colour (a test holds the others to
 that). It needs nothing but the standard library, so it is there without the `plot` extra.
 A theme is a value: `dataclasses.replace(HOUSE, accent="...")` is another one, and every
-chart takes a `theme`.
+chart and both windows take a `theme`.
+
+Two have a name (`THEMES`). `HOUSE` is the light one, and what everything is drawn in when
+nothing is said. `DUSK` is the dark one for a window that is open for hours: slate paper and
+soft light ink, a long way from white on black. The roles are the same and so are the
+contrasts a test holds them to; only the accent is a lighter blue, because the house's blue
+cannot be read on slate.
 
 No font file ships. `font` and `display` are tried in their order and the first family
 that is installed is used.
@@ -32,6 +38,9 @@ class Theme:
 
 
 HOUSE = Theme()
+DUSK = Theme(paper="#30343c", ground="#3c414b", ink="#e9eaed", ink_soft="#cdd0d6", quiet="#9da2ad",
+             hairline="#5c6372", grid="#3a3f48", accent="#7aa2f7")
+THEMES = {"house": HOUSE, "dusk": DUSK}  # the names `--theme` and MOVEDBY_THEME take
 
 
 def channel(c: int) -> float:
@@ -48,5 +57,10 @@ def luminance(colour: str) -> float:
 
 def contrast(a: str, b: str) -> float:
     """The contrast ratio of two colours, 1 to 21, whichever is the lighter."""
-    light, dark = sorted((luminance(a), luminance(b)), reverse=True)
-    return (light + 0.05) / (dark + 0.05)
+    lighter, darker = sorted((luminance(a), luminance(b)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def dark(theme: Theme) -> bool:
+    """Whether the theme sets light ink on dark paper."""
+    return luminance(theme.paper) < luminance(theme.ink)

@@ -15,7 +15,7 @@ from movedby.plot import bars, waterfall  # noqa: E402
 from movedby.report import caption  # noqa: E402
 from movedby.run import explain  # noqa: E402
 from movedby.target import P  # noqa: E402
-from movedby.theme import HOUSE  # noqa: E402
+from movedby.theme import DUSK, HOUSE  # noqa: E402
 
 HEADS = ["Yields rise", "Fed holds", "Bonds slide", "Tech rallies"]
 CASE = Case({"headlines": HEADS}, tuple(Fact(f"h{i}", ("headlines", i), Delete()) for i in range(4)),
@@ -110,6 +110,12 @@ def test_a_step_of_the_walk_shows_where_it_ends_without_a_colour(explained):
     assert edges == pytest.approx(sorted(ends))
     assert {to_hex(line.get_color()) for line in ax.lines if line.get_label() == "_end"} == {HOUSE.ink}
     assert "dark edge" in ax.get_xlabel()
+
+
+def test_under_a_dark_theme_the_edge_of_a_step_is_light_and_the_words_say_so(explained):
+    ax = waterfall(explained, CASE, theme=DUSK).axes[0]
+    assert {to_hex(line.get_color()) for line in ax.lines if line.get_label() == "_end"} == {DUSK.ink}
+    assert "light edge" in ax.get_xlabel() and "dark edge" not in ax.get_xlabel()
 
 
 def test_the_steps_of_a_walk_are_in_the_accent_only_where_the_fact_is_named(explained):

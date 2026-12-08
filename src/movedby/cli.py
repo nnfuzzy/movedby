@@ -16,10 +16,13 @@
     movedby desk CASE.json                 the case and its ledger in a window that reads and never asks
     movedby desk CASE.json --pay           the same window with the bill as a button; a click asks its calls
                                            (needs the extra: pip install "movedby[desk]")
+    movedby play --theme dusk              either window in the dark theme: slate, not black. MOVEDBY_THEME=dusk
+                                           in the environment says the same once and for all
 """
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -34,12 +37,15 @@ from movedby.report import as_json, problem_text, quote_text, text, verdict_text
 from movedby.result import Err, Ok
 from movedby.run import Budget, Explanation, NoAccess, Quote, explain
 from movedby.target import P
+from movedby.theme import THEMES, Theme
 
 VENDORS: dict[str, type[TypeSafe | Kairos | Decisions]] = {
     "jev": TypeSafe,
     "kairos": Kairos,
     "decisions": Decisions,
 }
+THEME_NAME = "MOVEDBY_THEME"  # the environment's name for a window's theme; `--theme` wins over it
+THEME_HELP = f"the window's colours: {' or '.join(THEMES)} (default: ${THEME_NAME}, else house)"
 
 
 def parser() -> argparse.ArgumentParser:
@@ -92,10 +98,21 @@ def parser() -> argparse.ArgumentParser:
                                              "asks nothing without a click")
     playground.add_argument("case", type=Path, nargs="?", help="a case file or a bare state; or where a new case "
                                                                "will lie")
+    playground.add_argument("--theme", choices=tuple(THEMES), help=THEME_HELP)
     desk = sub.add_parser("desk", help="a case file and its ledger in a window; asks nothing without --pay and a click")
     desk.add_argument("case", type=Path)
     desk.add_argument("--pay", action="store_true", help="show the bill as a button; a click asks its calls")
+    desk.add_argument("--theme", choices=tuple(THEMES), help=THEME_HELP)
     return p
+
+
+def theme_of(args) -> Theme | None:
+    """The window's theme: `--theme`, else the environment's, else the house's. None, and why, for no theme's name."""
+    name = args.theme or os.environ.get(THEME_NAME) or "house"
+    if name not in THEMES:
+        print(f"{THEME_NAME}={name} is not a theme; the themes are: {', '.join(THEMES)}", file=sys.stderr)
+        return None
+    return THEMES[name]
 
 
 def run_desk(args) -> int:
@@ -106,10 +123,13 @@ def run_desk(args) -> int:
             return 1
         case Ok(spec):
             pass
+    theme = theme_of(args)
+    if theme is None:
+        return 1
     try:
         from movedby.desk import open_spec
 
-        return open_spec(spec, pay=args.pay)
+        return open_spec(spec, theme=theme, pay=args.pay)
     except ImportError as missing:
         print(f'the desk needs Qt and matplotlib ({missing}): pip install "movedby[desk]"', file=sys.stderr)
         return 1
@@ -122,10 +142,13 @@ def run_play(args) -> int:
             return fail(reason)
         case Ok(draft):
             pass
+    theme = theme_of(args)
+    if theme is None:
+        return 1
     try:
         from movedby.play.window import run
 
-        return run(draft)
+        return run(draft, theme)
     except ImportError as missing:
         print(f'the playground needs Qt and matplotlib ({missing}): pip install "movedby[desk]"', file=sys.stderr)
         return 1
