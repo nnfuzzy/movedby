@@ -1,14 +1,20 @@
 """The playground's window (PySide6): a state, one question, three judges side by side, the desk a click away.
 
     the place      where the case file lies; nothing is asked or fetched before it has one
-    the state      a JSON object: pasted, opened from a file, or put together from fetched news.
-                   The news is a table of items with a tick each; an item dated after the as-of
-                   day is listed and cannot be ticked
-    the question   one typed question (yes/no, choice, score), and under it the request each
-                   judge is sent for it
-    the judges     one row a judge: `movedby compare`'s table, cell for cell. "Ask once" is one
-                   call a judge, "The floors" the same request again and in other orders
+    two tabs       "The state": a JSON object on the left (pasted, or opened from a file), the
+                   news that goes into it on the right, a table of items with a tick each; an
+                   item dated after the as-of day is listed and cannot be ticked.
+                   "The question": one typed question (yes/no, choice, score) on the left, the
+                   request each judge is sent for it on the right
+    one line       what the case holds, whichever tab is open
+    the judges     always on screen under the tabs. One row a judge: `movedby compare`'s table,
+                   cell for cell. "Ask once" is one call a judge, "The floors" the same request
+                   again and in other orders
     the desk       the case in the reading desk, for one judge: what moved its answer
+
+Nothing has to be scrolled to: the window opens no larger than the screen has room for, the
+tabs take what the judges' pane leaves, and a table or a box that holds more than fits
+scrolls inside itself. The window cannot be made smaller than its layout needs.
 
 Everything shown is `movedby.play.draft`'s and `movedby.play.model`'s; this module draws it
 and adds the buttons. Opening, importing, pasting, ticking and typing ask nothing. Three
@@ -42,7 +48,6 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QPlainTextEdit,
     QPushButton,
-    QScrollArea,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -52,7 +57,7 @@ from PySide6.QtWidgets import (
 
 from movedby.desk import window as desk_window
 from movedby.desk.model import read
-from movedby.desk.window import MARGIN, PAGE, Desk, fit, label, sheet, table
+from movedby.desk.window import MARGIN, ROW, Desk, face, fit, label, sheet, table
 from movedby.judges import Judge
 from movedby.ledger import load
 from movedby.play import draft as drafts
@@ -61,12 +66,15 @@ from movedby.play.draft import KINDS, VENDORS, Draft
 from movedby.play.model import COLUMNS, Row, cells, compare
 from movedby.report import problem_text
 from movedby.result import Err, Ok
+from movedby.target import named
 from movedby.theme import HOUSE, Theme
 
 TICK = 150  # milliseconds between two looks at a run
 TYPED = 250  # milliseconds after the last key before the question's fields are taken in
 ITEM_COLUMNS = ("", "published", "dated by", "source", "title")
-ITEM_ROWS = 8  # items on screen; the rest scrolls
+OPENS = (1360, 900)  # the size the window opens at, where the screen has the room
+EDGE = 12  # pixels over the title and under the desk's row
+INSET = 12  # pixels around a tab's content
 BLOCKED = "after the as-of date"
 NO_PLACE = ("The case has no place yet: nothing is written, and nothing can be asked or fetched. "
             "Save as… gives it one.")
@@ -98,6 +106,8 @@ def more(theme: Theme) -> str:
                                  border-bottom: 2px solid {theme.ink}; }}
         QCheckBox:disabled {{ color: {theme.quiet}; }}
         QComboBox {{ min-width: 110px; }}
+        QLabel#pane {{ font-family: "{face(theme.display, "serif")}"; font-size: 17px; }}
+        QLabel#title {{ font-size: 21px; }}
     """
 
 
@@ -122,10 +132,11 @@ def field(name: str, hint: str = "", width: int | None = None) -> QLineEdit:
     return out
 
 
-def box(name: str, height: int, *, read_only: bool = False) -> QPlainTextEdit:
+def box(name: str, least: int, *, read_only: bool = False) -> QPlainTextEdit:
+    """A box of text that takes the room its tab has, and never less than `least`."""
     out = QPlainTextEdit()
     out.setObjectName(name)
-    out.setFixedHeight(height)
+    out.setMinimumHeight(least)
     out.setReadOnly(read_only)
     return out
 
@@ -175,19 +186,26 @@ class Play(QMainWindow):
         self.build()
         self.show_draft()
         self.refresh()
-        self.resize(PAGE + 40, 940)
+        screen = self.screen()
+        if screen is not None:  # no larger than the screen has room for: nothing is to be scrolled to
+            room = screen.availableGeometry()
+            self.resize(min(OPENS[0], room.width() - 20), min(OPENS[1], room.height() - 50))
+        else:
+            self.resize(*OPENS)
 
     # --- the page ------------------------------------------------------------------------------------------
 
     def build(self) -> None:
-        page = QWidget()
-        page.setMinimumWidth(PAGE)
-        column = QVBoxLayout(page)
-        column.setContentsMargins(MARGIN, MARGIN, MARGIN, MARGIN)
-        column.setSpacing(8)
+        body = QWidget()
+        column = QVBoxLayout(body)
+        column.setContentsMargins(MARGIN, EDGE, MARGIN, EDGE)
+        column.setSpacing(6)
 
-        column.addWidget(label("The playground", "title"))
         top = QHBoxLayout()
+        title = label("The playground", "title")
+        title.setWordWrap(False)
+        top.addWidget(title)
+        top.addSpacing(18)
         self.place = label("", "note")
         top.addWidget(self.place, 1)
         self.open_button = button("Open…", "plain")
@@ -198,20 +216,53 @@ class Play(QMainWindow):
         top.addWidget(self.save_button)
         column.addLayout(top)
 
-        column.addWidget(label("The state", "section"))
-        column.addWidget(label(STATE_HELP, "note"))
-        self.state_text = box("mono", 170)
-        column.addWidget(self.state_text)
-        row = QHBoxLayout()
+        self.pages = QTabWidget()
+        self.pages.addTab(self.state_page(), "The state")
+        self.pages.addTab(self.question_page(), "The question")
+        column.addWidget(self.pages, 1)
+
+        self.summary = label("", "note")
+        column.addWidget(self.summary)
+        self.judges_pane(column)
+
+        self.note = label("", "bill")  # under everything, across the window
+        whole = QWidget()
+        both = QVBoxLayout(whole)
+        both.setContentsMargins(0, 0, 0, 0)
+        both.setSpacing(0)
+        both.addWidget(body, 1)
+        both.addWidget(self.note)
+        self.setCentralWidget(whole)
+        self.editors: list[QWidget] = [
+            self.state_text, self.take_button, self.open_button, self.save_button, self.provider, self.query,
+            self.start, self.end, self.as_of, self.count, self.items, self.question_id, self.kind, self.option,
+            self.instructions, self.criteria, self.desk_judge,
+        ]
+
+    def state_page(self) -> QWidget:
+        """The first tab: the state as JSON on the left, the news that goes into it on the right."""
+        page = QWidget()
+        row = QHBoxLayout(page)
+        row.setContentsMargins(INSET, INSET, INSET, INSET)
+        row.setSpacing(18)
+
+        left = QVBoxLayout()
+        left.setSpacing(6)
+        left.addWidget(label(STATE_HELP, "note"))
+        self.state_text = box("mono", 100)
+        left.addWidget(self.state_text, 1)
+        under = QHBoxLayout()
         self.take_button = button("Take this text as the state", "plain")
         self.take_button.clicked.connect(self.take)
-        row.addWidget(self.take_button)
-        row.addStretch(1)
-        column.addLayout(row)
+        under.addWidget(self.take_button)
+        under.addStretch(1)
+        left.addLayout(under)
 
-        column.addWidget(label("News into the state", "label"))
+        right = QVBoxLayout()
+        right.setSpacing(6)
         grid = QGridLayout()
         grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(2)
         self.provider = QComboBox()
         for name in sources.SOURCES:
             missing = drafts.provider_needs(name)
@@ -221,7 +272,6 @@ class Play(QMainWindow):
         self.provider.setMaximumWidth(150)
         self.provider.view().setMinimumWidth(420)  # the list says which key a provider lacks
         self.query = field("query", "what to search for")
-        self.query.setMinimumWidth(220)
         self.start = field("from", "YYYY-MM-DD", 110)
         self.end = field("to", "YYYY-MM-DD", 110)
         self.as_of = field("as of", "YYYY-MM-DD", 110)
@@ -231,22 +281,40 @@ class Play(QMainWindow):
         self.fetch_button = button("Fetch")
         self.fetch_button.clicked.connect(self.fetch)
         self.provider.currentIndexChanged.connect(lambda _: self.refresh())
-        for c, (name, widget) in enumerate([("provider", self.provider), ("query", self.query), ("from", self.start),
-                                            ("to", self.end), ("as of", self.as_of), ("count", self.count)]):
-            grid.addWidget(label(name, "label"), 0, c)
-            grid.addWidget(widget, 1, c)
-        grid.addWidget(self.fetch_button, 1, 6)
-        grid.setColumnStretch(1, 1)
-        column.addLayout(grid)
+        grid.addWidget(label("news from", "label"), 0, 0)
+        grid.addWidget(label("query", "label"), 0, 1, 1, 4)
+        grid.addWidget(self.provider, 1, 0)
+        grid.addWidget(self.query, 1, 1, 1, 4)
+        for c, (name, widget) in enumerate([("from", self.start), ("to", self.end), ("as of", self.as_of),
+                                            ("count", self.count)]):
+            grid.addWidget(label(name, "label"), 2, c)
+            grid.addWidget(widget, 3, c)
+        grid.addWidget(self.fetch_button, 3, 4, Qt.AlignmentFlag.AlignLeft)
+        grid.setColumnStretch(4, 1)
+        right.addLayout(grid)
         self.items = table(ITEM_COLUMNS, [])
+        self.items.setMinimumHeight(ROW * 4 + 2)  # the header and three items; more scroll inside the table
         self.items.itemChanged.connect(self.tick_item)
-        column.addWidget(self.items)
+        right.addWidget(self.items, 1)
         self.items_note = label("", "note")
-        column.addWidget(self.items_note)
+        right.addWidget(self.items_note)
 
-        column.addWidget(label("The question", "section"))
+        row.addLayout(left, 2)
+        row.addLayout(right, 3)
+        return page
+
+    def question_page(self) -> QWidget:
+        """The second tab: the question on the left, the request each judge is sent for it on the right."""
+        page = QWidget()
+        row = QHBoxLayout(page)
+        row.setContentsMargins(INSET, INSET, INSET, INSET)
+        row.setSpacing(18)
+
+        left = QVBoxLayout()
+        left.setSpacing(4)
         grid = QGridLayout()
         grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(2)
         self.question_id = field("question id", "the name its answer is read under")
         self.question_id.textEdited.connect(self.typed)
         self.kind = QComboBox()
@@ -261,28 +329,40 @@ class Play(QMainWindow):
             grid.addWidget(above, 0, c)
             grid.addWidget(below, 1, c)
         grid.setColumnStretch(0, 1)
-        column.addLayout(grid)
-        column.addWidget(label("instructions", "label"))
-        self.instructions = box("", 70)
+        left.addLayout(grid)
+        left.addWidget(label("instructions", "label"))
+        self.instructions = box("", 44)
         self.instructions.textChanged.connect(self.typed)
-        column.addWidget(self.instructions)
-        column.addWidget(label("criteria", "label"))
-        self.criteria = box("", 86)
+        left.addWidget(self.instructions, 2)
+        left.addWidget(label("criteria", "label"))
+        self.criteria = box("", 56)
         self.criteria.textChanged.connect(self.typed)
-        column.addWidget(self.criteria)
-        column.addWidget(label(CRITERIA_HELP, "note"))
+        left.addWidget(self.criteria, 3)
+        left.addWidget(label(CRITERIA_HELP, "note"))
         self.more = label("", "note")
-        column.addWidget(self.more)
-        column.addWidget(label("What each judge is sent, with every fact in the state", "label"))
+        left.addWidget(self.more)
+
+        right = QVBoxLayout()
+        right.setSpacing(4)
+        right.addWidget(label("What each judge is sent, with every fact in the state", "label"))
         self.tabs = QTabWidget()
         self.sent: dict[str, QPlainTextEdit] = {}
         for name in self.judges:
-            self.sent[name] = box("mono", 190, read_only=True)
+            self.sent[name] = box("mono", 100, read_only=True)
             self.tabs.addTab(self.sent[name], name)
-        column.addWidget(self.tabs)
+        right.addWidget(self.tabs, 1)
 
-        column.addWidget(label("The judges", "section"))
+        row.addLayout(left, 1)
+        row.addLayout(right, 1)
+        return page
+
+    def judges_pane(self, column: QVBoxLayout) -> None:
+        """What is on screen whichever tab is open: the ticks, the table, the buttons that pay, the desk's row."""
         row = QHBoxLayout()
+        heading = label("The judges", "pane")
+        heading.setWordWrap(False)
+        row.addWidget(heading)
+        row.addSpacing(14)
         row.addWidget(label("ask", "label"))
         self.asked_of: dict[str, QCheckBox] = {}
         for name in self.judges:
@@ -290,9 +370,12 @@ class Play(QMainWindow):
             self.asked_of[name].setChecked(drafts.needs(self.judges[name]) is None)
             self.asked_of[name].toggled.connect(lambda _: self.refresh())
             row.addWidget(self.asked_of[name])
-        row.addStretch(1)
+        row.addSpacing(14)
+        self.keys_note = label("", "note")  # which keys are missing: words that wrap, so they never widen the window
+        row.addWidget(self.keys_note, 1)
         column.addLayout(row)
         self.table = table(COLUMNS, [])
+        self.table.setToolTip(NAMES_NOTHING)
         column.addWidget(self.table)
         self.judge_notes = label("", "note")
         column.addWidget(self.judge_notes)
@@ -305,13 +388,10 @@ class Play(QMainWindow):
         self.stop_button.clicked.connect(self.stop)
         self.stop_button.setVisible(False)
         self.counter = label("", "note")
-        for widget in (self.once_button, self.floors_button, self.stop_button, self.counter):
+        for widget in (self.once_button, self.floors_button, self.stop_button):
             row.addWidget(widget)
-        row.addStretch(1)
+        row.addWidget(self.counter, 1)
         column.addLayout(row)
-        column.addWidget(label(NAMES_NOTHING, "note"))
-
-        column.addWidget(label("The desk", "section"))
         row = QHBoxLayout()
         row.addWidget(label("the case's judge", "label"))
         self.desk_judge = QComboBox()
@@ -321,28 +401,9 @@ class Play(QMainWindow):
         self.desk_button.clicked.connect(self.open_desk)
         row.addWidget(self.desk_judge)
         row.addWidget(self.desk_button)
-        row.addStretch(1)
-        column.addLayout(row)
         self.desk_note = label("", "note")
-        column.addWidget(self.desk_note)
-        column.addStretch(1)
-
-        self.area = QScrollArea()
-        self.area.setWidgetResizable(True)
-        self.area.setWidget(page)
-        self.note = label("", "bill")  # under the page and not on it: on screen wherever the page is scrolled to
-        whole = QWidget()
-        both = QVBoxLayout(whole)
-        both.setContentsMargins(0, 0, 0, 0)
-        both.setSpacing(0)
-        both.addWidget(self.area, 1)
-        both.addWidget(self.note)
-        self.setCentralWidget(whole)
-        self.editors: list[QWidget] = [
-            self.state_text, self.take_button, self.open_button, self.save_button, self.provider, self.query,
-            self.start, self.end, self.as_of, self.count, self.items, self.question_id, self.kind, self.option,
-            self.instructions, self.criteria, self.desk_judge,
-        ]
+        row.addWidget(self.desk_note, 1)
+        column.addLayout(row)
 
     def show_draft(self) -> None:
         """Write the draft into the fields. Nothing here is the reader's doing, so no signal is acted on."""
@@ -410,8 +471,10 @@ class Play(QMainWindow):
                     flags |= Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable
                 tick.setFlags(flags)
                 tick.setCheckState(Qt.CheckState.Checked if item.kept else Qt.CheckState.Unchecked)
-            fit(self.items, ITEM_ROWS)
-            self.items.setVisible(bool(found))
+            for r, item in enumerate(found):
+                title = self.items.item(r, 4)
+                if title is not None:
+                    title.setToolTip(item.title)
             self.items_note.setText(news.foot(fetch) if fetch is not None else NO_NEWS)
         finally:
             self.filling = was
@@ -434,18 +497,24 @@ class Play(QMainWindow):
         self.more.setText(f"This case has {q.others} more question(s). They are sent as they are; "
                           "the window edits the first." if q.others else "")
         self.more.setVisible(bool(q.others))
+        keyless = []
         for name, tick in self.asked_of.items():
             missing = drafts.needs(self.judges[name])
-            tick.setText(name if missing is None else f"{name}: no key in the environment ({missing})")
+            tick.setToolTip("" if missing is None else f"no key in the environment ({missing}): {name} cannot be asked")
+            if missing is not None:
+                keyless.append(f"{name} ({missing})")
             if missing is not None and tick.isChecked():
                 tick.blockSignals(True)
                 tick.setChecked(False)
                 tick.blockSignals(False)
             tick.setEnabled(idle and missing is None)
+        self.keys_note.setText(f"No key in the environment for {', '.join(keyless)}: not asked. "
+                               "A row still reads what the ledger holds." if keyless else "")
 
         problem = ""
         everyone: list[Row] = []
         self.once, self.floors = [], []
+        self.summary.setText(self.summed())
         match drafts.spec(draft):
             case Ok(spec):
                 judges, names = list(self.judges.values()), list(self.judges)
@@ -505,6 +574,27 @@ class Play(QMainWindow):
                        "It is sent as it is.")
         words = [self.last, self.trouble, problem, "" if draft.path is not None else NO_PLACE, draft.said]
         self.note.setText(next((s for s in words if s), ASKS))
+
+    def summed(self) -> str:
+        """The case in one line, over the judges: its facts, its news, its question and what is read from the answer."""
+        draft = self.draft
+        fetch = draft.fetch
+        if fetch is None:
+            held = draft.raw.get("state", {}).get("news") if isinstance(draft.raw.get("state"), dict) else None
+            told = f"{len(held)} news items, no fetch beside the case" if isinstance(held, list) and held else "no news"
+        else:
+            kept = sum(i.kept for i in fetch.items)
+            told = f"{kept} of {len(fetch.items)} news items kept, as of {fetch.as_of}"
+        q = drafts.question(draft)
+        kind = next((shown for shown, own in KINDS.items() if own == q.kind), q.kind)
+        match drafts.spec(draft):
+            case Ok(spec):
+                facts = len(spec.case.players)
+                return (f"The case: {facts} facts · {told} · the question `{q.id}` ({kind}) · "
+                        f"read from the answer: {named(spec.target)}")
+        none = not draft.raw.get("facts") and not draft.raw.get("list_facts")
+        return (f"The case: {'no facts' if none else 'facts with a problem'} · {told} · "
+                f"the question `{q.id}` ({kind})")
 
     def desk_words(self, problem: str) -> str:
         """What the desk would have to ask for the judge chosen, in the desk's own sentence."""
