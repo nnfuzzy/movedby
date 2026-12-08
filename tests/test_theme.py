@@ -17,7 +17,7 @@ from movedby.judges import Function
 from movedby.report import caption
 from movedby.run import explain
 from movedby.target import P
-from movedby.theme import HOUSE, Theme, contrast
+from movedby.theme import DUSK, HOUSE, THEMES, Theme, contrast, dark
 
 SRC = Path(__file__).parent.parent / "src" / "movedby"
 HEX = re.compile(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b")
@@ -42,15 +42,32 @@ def test_contrast_is_the_ratio_of_the_two_luminances():
     assert contrast("#777777", "#777777") == pytest.approx(1.0)
 
 
-def test_text_and_marks_can_be_read_on_what_they_lie_on():
-    assert contrast(HOUSE.ink, HOUSE.paper) >= 7
-    assert contrast(HOUSE.ink_soft, HOUSE.paper) >= 7
-    assert contrast(HOUSE.accent, HOUSE.paper) >= 4.5
+def test_the_themes_have_names():
+    assert THEMES == {"house": HOUSE, "dusk": DUSK}
+
+
+@pytest.mark.parametrize("name", sorted(THEMES))
+def test_text_and_marks_can_be_read_on_what_they_lie_on(name):
+    theme = THEMES[name]
+    assert contrast(theme.ink, theme.paper) >= 7
+    assert contrast(theme.ink_soft, theme.paper) >= 7
+    assert contrast(theme.accent, theme.paper) >= 4.5
     # a bar lies on the paper or on the band of the line
-    for mark in (HOUSE.accent, HOUSE.quiet):
-        assert contrast(mark, HOUSE.paper) >= 3
-        assert contrast(mark, HOUSE.ground) >= 3
-    assert contrast(HOUSE.ground, HOUSE.paper) > 1.1  # the band can be told from the paper
+    for mark in (theme.accent, theme.quiet):
+        assert contrast(mark, theme.paper) >= 3
+        assert contrast(mark, theme.ground) >= 3
+    assert contrast(theme.ground, theme.paper) > 1.1  # the band can be told from the paper
+    # a window also sets words on the ground: its note, a table's header, a tab that is not chosen
+    assert contrast(theme.ink, theme.ground) >= 7
+    assert contrast(theme.ink_soft, theme.ground) >= 4.5
+    assert contrast(theme.hairline, theme.paper) >= 1.5  # a field's border can be seen
+
+
+def test_dusk_is_dark_and_a_long_way_from_black():
+    assert dark(DUSK) and not dark(HOUSE)
+    assert contrast(DUSK.paper, "#000000") >= 1.6  # slate, not night: a black window's paper is under 1.3
+    assert contrast(DUSK.ink, DUSK.paper) <= 12  # and its words are not white on black (that would be near 21)
+    assert (DUSK.font, DUSK.display) == (HOUSE.font, HOUSE.display)
 
 
 def test_a_theme_is_a_value_and_another_is_one_field_away():

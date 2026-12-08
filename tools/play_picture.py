@@ -2,6 +2,7 @@
 
     uv run python tools/play_picture.py docs/play.png        # the first tab: the state and the news
     uv run python tools/play_picture.py docs/play-question.png 1   # the second: the question
+    uv run python tools/play_picture.py docs/play-dusk.png 0 dusk  # the first tab in the dark theme
 
 The news is made up (`tests/play_cases.py`), and the three judges are Python rules with fixed
 answers, named as rules: no vendor's model answered anything in this picture. It shows the
@@ -24,6 +25,7 @@ from movedby.answers import ChoiceAnswer  # noqa: E402
 from movedby.judges import Function  # noqa: E402
 from movedby.play import draft as drafts  # noqa: E402
 from movedby.play.window import Play  # noqa: E402
+from movedby.theme import HOUSE, THEMES, Theme  # noqa: E402
 
 LEAN = {"rule-a": (0.55, 0.30, 0.15), "rule-b": (0.35, 0.45, 0.20), "rule-c": (0.60, 0.25, 0.15)}
 TAPE = '{"tape": "An invented asset closed at 100.00, 4.0% lower that day."}'
@@ -43,7 +45,7 @@ def rule(name: str) -> Function:
     return Function(answer, name=name, version="picture")
 
 
-def main(out: Path, tab: int = 0) -> int:
+def main(out: Path, tab: int = 0, theme: Theme = HOUSE) -> int:
     app = QApplication.instance() or QApplication([])
     with tempfile.TemporaryDirectory() as folder:
         draft = drafts.taken(drafts.blank(), TAPE).value
@@ -52,7 +54,7 @@ def main(out: Path, tab: int = 0) -> int:
                              "Where does the asset close five trading days later, compared with the close in `tape`?",
                              CRITERIA, "fall").value
         draft = drafts.moved(draft, Path(folder) / "case.json").value
-        window = Play(draft, judges={name: rule(name) for name in LEAN})
+        window = Play(draft, theme, judges={name: rule(name) for name in LEAN})
         for pay in (window.once_button, window.floors_button):
             pay.click()
             end = time.monotonic() + 30
@@ -71,4 +73,5 @@ def main(out: Path, tab: int = 0) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 0))
+    sys.exit(main(Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 0,
+                  THEMES[sys.argv[3]] if len(sys.argv) > 3 else HOUSE))

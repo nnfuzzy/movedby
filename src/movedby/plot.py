@@ -5,7 +5,8 @@
   line: a bar inside it is not named. The ring on each row is leave-one-out, so a long bar
   with its ring at zero is a fact that another one hides from the probe.
 - `waterfall`: the walk from the answer on no fact to the answer on every fact, one step a
-  fact, each with a dark edge at the end it arrives at. With Shapley values the steps add up
+  fact, each with an edge in the ink (dark on the house's paper) at the end it arrives at.
+  With Shapley values the steps add up
   to the move; with leave-one-out they need not, and the title says by how much they miss.
 
 Colour says one thing only: the accent marks the facts the reading names, and every other
@@ -28,7 +29,7 @@ from matplotlib.patches import Patch, Rectangle
 from movedby.case import Case
 from movedby.report import caption, says
 from movedby.run import Explanation
-from movedby.theme import HOUSE, Theme
+from movedby.theme import HOUSE, Theme, dark
 
 SAYS = 44  # characters of what a fact says on its row
 WIDTH = 9.5  # inches
@@ -139,7 +140,7 @@ def waterfall(ex: Explanation, case: Case, most: int = 10, theme: Theme = HOUSE)
     for i, (_, v, is_named) in enumerate(steps):
         yi = rows - 2 - i
         ax.barh(yi, v, left=total, height=0.5, color=theme.accent if is_named else theme.quiet, zorder=2)
-        # no colour says the sign, so the end a step arrives at gets a dark edge
+        # no colour says the sign, so the end a step arrives at gets an edge in the ink
         ax.plot([total + v, total + v], [yi - 0.25, yi + 0.25], color=theme.ink, linewidth=1.6,
                 solid_capstyle="butt", zorder=3, label="_end")
         if is_named:
@@ -157,7 +158,8 @@ def waterfall(ex: Explanation, case: Case, most: int = 10, theme: Theme = HOUSE)
     hi = max(a.none, a.full, *(a.none + sum(s[1] for s in steps[:i + 1]) for i in range(len(steps))))
     pad = 0.15 * (hi - lo or 1.0)
     ax.set_xlim(lo - pad, hi + pad)
-    ax.set_xlabel(f"the answer ({ex.target}); each step ends at its dark edge", color=theme.ink_soft,
+    edge = "light" if dark(theme) else "dark"  # the ink, as it looks on this theme's paper
+    ax.set_xlabel(f"the answer ({ex.target}); each step ends at its {edge} edge", color=theme.ink_soft,
                   fontsize=9, fontfamily=family(theme.font))
     title = f"from no fact to every fact · {r.word} · {ex.judge}"
     if abs(a.gap) > 1e-9:
