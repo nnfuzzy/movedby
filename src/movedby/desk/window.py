@@ -107,6 +107,7 @@ def sheet(theme: Theme) -> str:
         QLabel#title {{ font-family: "{serif}"; font-size: 24px; }}
         QLabel#section {{ font-family: "{serif}"; font-size: 17px; padding-top: 18px; }}
         QLabel#label, QLabel#note {{ color: {theme.ink_soft}; }}
+        QLabel#by {{ color: {theme.ink_soft}; font-size: 12px; }}
         QLabel#bill {{ background: {theme.ground}; padding: 10px 12px; }}
         QPushButton {{ background: {theme.ink}; color: {theme.paper}; border: none; padding: 8px 16px;
                        font-size: 14px; }}
@@ -257,6 +258,10 @@ class Desk(QMainWindow):
         column.setContentsMargins(MARGIN, MARGIN, MARGIN, MARGIN)
         column.setSpacing(8)
 
+        # the title is the case's target, so who made the window is a line above it, apart from the judge's name
+        self.by = label(" · ".join(part for part in ("The desk", self.theme.signature) if part), "by")
+        self.by.setWordWrap(False)
+        column.addWidget(self.by)
         top = QHBoxLayout()
         self.title = label(view.title, "title")
         top.addWidget(self.title, 1)

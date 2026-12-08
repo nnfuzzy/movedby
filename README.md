@@ -10,6 +10,8 @@ pip install "movedby[desk]"    # with the window: read a ledger, or pay for one 
 
 Python 3.12 or newer. Two dependencies: httpx and numpy.
 
+movedby is a [targeting.ai](https://targeting.ai) lab project.
+
 A decision model reads one state and answers typed questions (yes/no, choice, score) with probabilities and no reason. movedby asks it again with facts taken out and reduces the answers to attributions, as SHAP does for a tabular model. A paid, remote, noisy judge needs more than that, and movedby adds it:
 - a noise line and an order floor, so nothing is named below what chance or reordering does;
 - a quote before anything is paid, and a ledger that never pays twice;
@@ -238,6 +240,7 @@ What the window holds to:
 - **A stale quote asks nothing.** A click on a pay button whose quote is no longer the case's shows the new quote and stops there.
 - **No field for a key.** Keys are read from the environment. A judge or a provider without its key cannot be chosen.
 - **Stop is the library's stop.** Stop, or closing the window, starts no further call; the calls on their way are written, and the buttons quote what is left.
+- **Signed once.** Each window says who made it, in the soft ink: "targeting.ai lab" beside the playground's title, and "The desk · targeting.ai lab" on a line above the desk's. It is words: no picture, no link, and nothing is fetched for it. No chart carries it, because a figure you save is yours. It stands apart from every judge's name, and the notice below holds: the project is not affiliated with the vendors whose models it asks. The words are the theme's `signature`; `dataclasses.replace(HOUSE, signature="")` is a theme that shows none.
 - **Two themes, by name.** `--theme house` is the light one and the default. `--theme dusk` is a dark one that is not black: slate paper and soft light words, for a window that stays open for hours. `MOVEDBY_THEME=dusk` in the environment says it once for both windows, and `--theme` wins over it. The desk takes the same word, and the desk opened from the playground wears the playground's theme, its charts included. Both themes are held to the same contrasts by a test, and a second test counts the pixels each window draws under each theme. What the platform draws itself (a tick's box, a scroll bar) is asked to follow the theme; that was looked at on one Mac and is in no test.
 
 Not in the window: more than one question to edit, images, Firecrawl's reading of a whole article, and a schedule. The window's tests run offscreen against Python rules and an invented fetch; no vendor and no provider was asked through the window in any test.

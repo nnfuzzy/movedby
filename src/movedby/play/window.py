@@ -108,6 +108,7 @@ def more(theme: Theme) -> str:
         QComboBox {{ min-width: 110px; }}
         QLabel#pane {{ font-family: "{face(theme.display, "serif")}"; font-size: 17px; }}
         QLabel#title {{ font-size: 21px; }}
+        QLabel#by {{ padding-bottom: 5px; }}
     """
 
 
@@ -202,9 +203,15 @@ class Play(QMainWindow):
         column.setSpacing(6)
 
         top = QHBoxLayout()
-        title = label("The playground", "title")
-        title.setWordWrap(False)
-        top.addWidget(title)
+        self.title = label("The playground", "title")
+        self.title.setWordWrap(False)
+        top.addWidget(self.title)
+        top.addSpacing(8)
+        self.by = label(self.theme.signature, "by")  # who made the window, beside its name and above every judge
+        self.by.setWordWrap(False)
+        self.by.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom)
+        self.by.setVisible(bool(self.theme.signature))
+        top.addWidget(self.by)
         top.addSpacing(18)
         self.place = label("", "note")
         top.addWidget(self.place, 1)

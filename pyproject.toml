@@ -40,6 +40,7 @@ Homepage = "https://github.com/nnfuzzy/movedby"
 Repository = "https://github.com/nnfuzzy/movedby"
 Issues = "https://github.com/nnfuzzy/movedby/issues"
 Changelog = "https://github.com/nnfuzzy/movedby/blob/main/CHANGELOG.md"
+Lab = "https://targeting.ai"
 
 [project.scripts]
 movedby = "movedby.cli:main"

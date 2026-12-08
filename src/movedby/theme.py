@@ -18,6 +18,10 @@ cannot be read on slate.
 
 No font file ships. `font` and `display` are tried in their order and the first family
 that is installed is used.
+
+A theme also says who made the window (`signature`). Each window shows it once, as words in
+the soft ink; no chart shows it, because a figure someone saves is theirs. It is no picture
+and no link, and nothing is fetched for it. `replace(HOUSE, signature="")` shows none.
 """
 
 from dataclasses import dataclass
@@ -35,6 +39,7 @@ class Theme:
     accent: str = "#2a5be6"  # the facts a reading names, and nothing else
     font: tuple[str, ...] = ("Inter", "Helvetica Neue", "Arial", "DejaVu Sans")
     display: tuple[str, ...] = ("Newsreader", "Georgia", "Times New Roman", "DejaVu Serif")
+    signature: str = "targeting.ai lab"  # who made the window: once in each window, on no chart; "" shows none
 
 
 HOUSE = Theme()
