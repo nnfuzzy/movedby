@@ -28,6 +28,8 @@ jobs:
         run: |
           version=$(uv version --short)
           test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, package $version"; exit 1; }
+      # what Qt links against on a machine without a screen, as in ci.yml: the windows' tests run here too
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 libopengl0 libxkbcommon0 libfontconfig1 libdbus-1-3
       - run: uv sync
       - run: uv run pytest
       - run: uv build --no-sources
