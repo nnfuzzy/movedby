@@ -1,5 +1,7 @@
 """The command line. Nothing is paid without `--pay`.
 
+    movedby demo                           the first run: four headlines on an invented rule; no key, no file,
+                                           nothing sent. --window opens the desk on it
     movedby plan CASE.json                 the quote: new calls, cached calls, the upper cost
     movedby run CASE.json [--pay] [--json] the explanation (a quote while calls are missing, without --pay)
     movedby control --judge jev [--pay]    the three planted cases and their gates; exit 1 on a failed gate
@@ -24,8 +26,10 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 
+from movedby import demo
 from movedby.casefile import load
 from movedby.controls import CASES, planted, verdict
 from movedby.estimators import Exact
@@ -51,6 +55,9 @@ THEME_HELP = f"the window's colours: {' or '.join(THEMES)} (default: ${THEME_NAM
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="movedby", description="What moved the decision.")
     sub = p.add_subparsers(dest="command", required=True)
+    first = sub.add_parser("demo", help="the first run: an invented rule on four headlines; no key, nothing sent")
+    first.add_argument("--window", action="store_true", help="open the desk on it (needs the extra `desk`)")
+    first.add_argument("--theme", choices=tuple(THEMES), help=THEME_HELP)
     plan = sub.add_parser("plan", help="the quote for a case file; calls nothing")
     plan.add_argument("case", type=Path)
     run = sub.add_parser("run", help="explain a case file")
@@ -113,6 +120,34 @@ def theme_of(args) -> Theme | None:
         print(f"{THEME_NAME}={name} is not a theme; the themes are: {', '.join(THEMES)}", file=sys.stderr)
         return None
     return THEMES[name]
+
+
+def run_demo(args) -> int:
+    """The first run as a command. Its ledger lives in a temporary folder: the reader's folder stays as it was."""
+    theme = theme_of(args)
+    if theme is None:
+        return 1
+    with tempfile.TemporaryDirectory() as folder:
+        ledger = Path(folder) / "demo.ledger.jsonl"
+        match demo.explanation(ledger):
+            case Ok(Explanation() as ex):
+                pass
+            case Err(problem):
+                print(problem_text(problem), file=sys.stderr)
+                return 1
+            case _:
+                return fail("the demo was quoted where it asked: nothing to read")
+        if not args.window:
+            print(demo.page(ex))
+            return 0
+        try:
+            from movedby.desk import show
+
+            return show(demo.JUDGE, demo.case(), demo.TARGET, demo.ESTIMATOR, ledger=ledger, line=demo.LINE,
+                        monotone=True, theme=theme)
+        except ImportError as missing:
+            print(f'the window needs Qt and matplotlib ({missing}): pip install "movedby[desk]"', file=sys.stderr)
+            return 1
 
 
 def run_desk(args) -> int:
@@ -320,6 +355,8 @@ def run_control(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     match args.command:
+        case "demo":
+            return run_demo(args)
         case "plan":
             return run_case(args, pay=False)
         case "run":

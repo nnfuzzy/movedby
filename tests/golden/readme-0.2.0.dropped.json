@@ -1,0 +1,10 @@
+[
+ {
+  "text": "pip install \"movedby[desk]\" # with the window: read a ledger, or pay for one and watch it fill",
+  "why": "There are two windows since 0.2.0, and the install line is said once now, under \"Two windows\"."
+ },
+ {
+  "text": "A first run, without a key",
+  "why": "A heading. The section is \"The same in Python\" now, because the first run without a key is `movedby demo`."
+ }
+]
