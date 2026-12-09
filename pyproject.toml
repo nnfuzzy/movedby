@@ -1,7 +1,7 @@
 [project]
 name = "movedby"
-version = "0.2.0"
-description = "What moved the decision: SHAP- and LIME-style attribution for typed decision models (Jev, OpenAI Decisions, Kairos), with a noise floor, a budget and a ledger"
+version = "0.2.1"
+description = "What moved the decision: SHAP- and LIME-style attribution for typed decision models (Jev, OpenAI Decisions, Kairos), with a noise floor, a quote, a ledger and two windows"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

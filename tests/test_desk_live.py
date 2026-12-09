@@ -450,7 +450,7 @@ def test_the_forming_strip_has_the_dots_and_no_line_yet():
 
 
 def test_the_readmes_pay_picture_says_what_the_window_says(tmp_path, app):
-    """`docs/desk-pay.png` is the NVIDIA case opened to pay on its first 60 answers; the README quotes its bill."""
+    """`docs/desk-pay.png` is the NVIDIA case opened to pay on its first 60 answers; `docs/desk.md` quotes its bill."""
     import importlib.util
     from pathlib import Path
 
@@ -474,7 +474,7 @@ def test_the_readmes_pay_picture_says_what_the_window_says(tmp_path, app):
     finally:
         w.close()
     assert spec.judge.asked == []  # opening the window to pay asks nothing
-    readme = " ".join((root / "README.md").read_text().split())
+    readme = " ".join((root / "docs" / "desk.md").read_text().split())  # the desk's page, out of the README
     assert "holds 60 of its 177 answers" in readme
     assert "the bill reads 117 new calls, 60 cached" in readme
     assert "Pay: 117 calls, at most $0.0051" in readme

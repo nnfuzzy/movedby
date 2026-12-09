@@ -51,8 +51,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
       - run: uv build --no-sources
-      # the built wheel, alone in a fresh environment: the README's first run must work
+      # the built wheel, alone in a fresh environment: what the README tells a reader to type first must work,
+      # and `movedby demo` must print what the README shows (tests/first_run.py holds the two together)
       - run: uv venv --python 3.12 fresh
       - run: uv pip install --python fresh/bin/python dist/*.whl
       - run: fresh/bin/python tests/first_run.py
       - run: fresh/bin/movedby --help
+      - run: fresh/bin/movedby demo

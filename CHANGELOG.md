@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1 (2026-12-09)
+
+The front page. The README opens with "movedby for the impatient": `pip install movedby`, `movedby demo`, and the output a reader will see. It has a third of its length (2,339 words, from 7,182), and both windows are pictured near the top. What left it is in `docs/`, word for word.
+
+- **`movedby demo`.** The first run as a command: four headlines put to an invented Python rule. No key, no case file, nothing sent, and its ledger lives in a temporary folder, so the reader's folder stays as it was. Its first line says that a rule answered and not a model. `movedby demo --window` opens the desk on the same case (the extra `desk`; `--theme` as for the other windows). The case is `movedby.demo`.
+- **`docs/`.** Nine pages hold what the README carried in full: judges and keys, the reading, case files and three judges side by side, news into a state, the playground's window, the desk, paid runs, the tutorial's findings, development. Each section moved as it stood; the README links every page.
+- **The README is held by tests** (`tests/test_readme.py`): the impatient section comes first and is two commands and no code; the output it shows is what `movedby demo` prints; the Python block is run as it stands; at most 3,000 words; both windows pictured by line 80; every link absolute and every file, command and page it names there. One test holds that nothing was lost: every sentence of 0.2.0's README is in the README or in `docs/`, or is listed with a reason (two are: a stale install comment and a renamed heading).
+- **`tests/first_run.py` takes its code from the README** and no longer keeps a copy: it runs `movedby demo` and the Python block against the built wheel, in CI and in a release's rehearsal.
+- The package's one-line description names the quote and the two windows.
+
 ## 0.2.0 (2026-12-08)
 
 The desk and the playground. The desk: one theme for every figure, a window that reads a case and its ledger, a paid run that can be stopped, and the same window with the bill as a button. The playground: one state and one question put to three judges side by side, from the command line (`compare`, `news`) and in a second window (`play`). Both windows come in a light and a dark theme. The tutorials ask Kairos too, and Jev is priced as it is billed. The core is unchanged in what it installs: httpx and numpy; both windows are the extra `desk`.

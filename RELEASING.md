@@ -76,8 +76,9 @@ No API token is created or stored: GitHub proves to PyPI which workflow is askin
 
 1. Set the version in `pyproject.toml`, give the section in `CHANGELOG.md` its date,
    and run `uv lock`. If a chart or the window changed, draw the README's pictures again
-   (`tools/readme_figure.py`, `tools/desk_picture.py`; the commands are in the README under
-   "Development"). The README is the page on PyPI and cannot be changed for a version.
+   (`tools/readme_figure.py`, `tools/desk_picture.py`, `tools/play_picture.py`; the commands are in
+   `docs/development.md`). If `movedby demo` prints something new, the README's block under "movedby for the
+   impatient" changes with it: `tests/test_readme.py` says so. The README is the page on PyPI and cannot be changed for a version.
 2. `uv run pytest && uv run mypy src/movedby`, and once with a key,
    `uv run pytest -m live` (paid: under 0.3 US cents for Jev and Decisions, 16 calls on
    Kairos).
