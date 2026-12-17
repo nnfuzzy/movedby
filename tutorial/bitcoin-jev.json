@@ -1,0 +1,158 @@
+{
+ "judge": {
+  "kind": "jev",
+  "model": "jev-1.16.0"
+ },
+ "state": {
+  "asset": "Bitcoin, the price in US dollars (BTC/USD)",
+  "tape": "Bitcoin (BTC/USD) closed at $44,038.03 on 2026-12-16, 0.6% lower that day and 3.1% lower the day before. It fell on 13 of the last 20 days and rose on 7; the largest move was 13.9% lower on 2026-12-04. Its lowest close in those days was $43,078.71 on 2026-12-05. It is 27.3% below its close 20 days earlier.",
+  "news": [
+   {
+    "date": "2026-12-16",
+    "text": "US spot bitcoin ETFs had net outflows of $250.8 million on Tuesday, a fourth day in a row; the four days took out $777.8 million, nearly all that had flowed in from December 7 to 9."
+   },
+   {
+    "date": "2026-12-16",
+    "text": "Forced closures of leveraged crypto positions reached $336 million in 24 hours, 68% of them bets on rising prices."
+   },
+   {
+    "date": "2026-12-16",
+    "text": "US retail sales were virtually unchanged in November at $748.7 billion, 6.2% above a year earlier."
+   },
+   {
+    "date": "2026-12-16",
+    "text": "Coinbase said it had begun moving bitcoin between its own wallets as part of a plan, announced on December 10 and due to finish about January 19, to make the coins it stores resistant to quantum attacks."
+   },
+   {
+    "date": "2026-12-16",
+    "text": "An on-chain tracker reported that wallets tied to Strategy, the largest corporate holder, moved 26,967 bitcoin worth $1.18 billion; Strategy has reported no sale and still lists 853,500 bitcoin."
+   },
+   {
+    "date": "2026-12-15",
+    "text": "New York Fed President John Williams said some further tightening will likely be appropriate next year and that inflation will not be back at 2% until 2029."
+   },
+   {
+    "date": "2026-12-15",
+    "text": "The dollar index traded near its high for the year, around 106."
+   },
+   {
+    "date": "2026-12-14",
+    "text": "Bitfinex's analysts wrote that they expect several months of trading between $36,000 and $52,000 and see a possible low near $39,000."
+   },
+   {
+    "date": "2026-12-09",
+    "text": "The Federal Reserve raised its rate by a quarter point to a range of 4.00% to 4.25%, in a unanimous vote."
+   },
+   {
+    "date": "2026-12-02",
+    "text": "A joint statement by the US National Security Agency and other agencies warned that advances in artificial intelligence had exposed weaknesses in widely used cryptography; it gave no evidence that bitcoin was affected, and bitcoin fell 32% in three days."
+   }
+  ]
+ },
+ "facts": [
+  {
+   "id": "etf-out",
+   "path": [
+    "news",
+    0
+   ]
+  },
+  {
+   "id": "liquidations",
+   "path": [
+    "news",
+    1
+   ]
+  },
+  {
+   "id": "retail",
+   "path": [
+    "news",
+    2
+   ]
+  },
+  {
+   "id": "coinbase",
+   "path": [
+    "news",
+    3
+   ]
+  },
+  {
+   "id": "strategy",
+   "path": [
+    "news",
+    4
+   ]
+  },
+  {
+   "id": "williams",
+   "path": [
+    "news",
+    5
+   ]
+  },
+  {
+   "id": "dollar",
+   "path": [
+    "news",
+    6
+   ]
+  },
+  {
+   "id": "bitfinex",
+   "path": [
+    "news",
+    7
+   ]
+  },
+  {
+   "id": "fed-hike",
+   "path": [
+    "news",
+    8
+   ]
+  },
+  {
+   "id": "nsa",
+   "path": [
+    "news",
+    9
+   ]
+  },
+  {
+   "id": "tape",
+   "path": [
+    "tape"
+   ],
+   "replace": "no price data given"
+  }
+ ],
+ "questions": {
+  "direction": {
+   "type": "choice",
+   "instructions": "Where does bitcoin (BTC/USD) close on 2026-12-23, seven days after the close in `tape`, compared with that close, given `news`?",
+   "criteria": {
+    "fall": "Bitcoin closes more than 5% lower",
+    "flat": "Bitcoin closes within 5% either way",
+    "rise": "Bitcoin closes more than 5% higher"
+   }
+  }
+ },
+ "target": {
+  "choice": "direction",
+  "option": "fall"
+ },
+ "estimator": {
+  "orders": {
+   "pairs": 10,
+   "seed": 20261217
+  }
+ },
+ "line": 0.05,
+ "repeats": 5,
+ "budget": {
+  "usd": 0.25
+ },
+ "ledger": "bitcoin.ledger.jsonl"
+}

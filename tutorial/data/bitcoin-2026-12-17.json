@@ -1,0 +1,71 @@
+{
+  "symbol": "BTC/USD",
+  "as_of": "2026-12-17",
+  "last_close": "2026-12-16",
+  "horizon": "2026-12-23",
+  "band_pct": 5,
+  "note": "News written in our own words. Each item was checked on 2026-12-17 against the page named in `source`, which states it; the pages are news sites, one broker's analysis and one exchange's research letter, not the funds', agencies' or companies' own releases, which were not fetched. The tape is one sentence computed from Twelve Data's daily closes of BTC/USD (a day ends at midnight UTC), read on 2026-12-17; the closes themselves are not shipped. Nothing here is investment advice.",
+  "tape": "Bitcoin (BTC/USD) closed at $44,038.03 on 2026-12-16, 0.6% lower that day and 3.1% lower the day before. It fell on 13 of the last 20 days and rose on 7; the largest move was 13.9% lower on 2026-12-04. Its lowest close in those days was $43,078.71 on 2026-12-05. It is 27.3% below its close 20 days earlier.",
+  "news": [
+    {
+      "id": "etf-out",
+      "date": "2026-12-16",
+      "text": "US spot bitcoin ETFs had net outflows of $250.8 million on Tuesday, a fourth day in a row; the four days took out $777.8 million, nearly all that had flowed in from December 7 to 9.",
+      "source": "https://www.fool.com/investing/2026/12/16/why-bitcoin-is-down-again/"
+    },
+    {
+      "id": "liquidations",
+      "date": "2026-12-16",
+      "text": "Forced closures of leveraged crypto positions reached $336 million in 24 hours, 68% of them bets on rising prices.",
+      "source": "https://bitcoinmagazine.com/markets/bitcoin-price-continues-falling-near-43000"
+    },
+    {
+      "id": "retail",
+      "date": "2026-12-16",
+      "text": "US retail sales were virtually unchanged in November at $748.7 billion, 6.2% above a year earlier.",
+      "source": "https://bitcoinmagazine.com/markets/bitcoin-price-continues-falling-near-43000"
+    },
+    {
+      "id": "coinbase",
+      "date": "2026-12-16",
+      "text": "Coinbase said it had begun moving bitcoin between its own wallets as part of a plan, announced on December 10 and due to finish about January 19, to make the coins it stores resistant to quantum attacks.",
+      "source": "https://bitcoinmagazine.com/markets/bitcoin-price-continues-falling-near-43000"
+    },
+    {
+      "id": "strategy",
+      "date": "2026-12-16",
+      "text": "An on-chain tracker reported that wallets tied to Strategy, the largest corporate holder, moved 26,967 bitcoin worth $1.18 billion; Strategy has reported no sale and still lists 853,500 bitcoin.",
+      "source": "https://bitcoinmagazine.com/markets/bitcoin-price-continues-falling-near-43000"
+    },
+    {
+      "id": "williams",
+      "date": "2026-12-15",
+      "text": "New York Fed President John Williams said some further tightening will likely be appropriate next year and that inflation will not be back at 2% until 2029.",
+      "source": "https://bitcoinmagazine.com/markets/bitcoin-price-continues-falling-near-43000"
+    },
+    {
+      "id": "dollar",
+      "date": "2026-12-15",
+      "text": "The dollar index traded near its high for the year, around 106.",
+      "source": "https://www.stonex.com/en-gb/news-and-analysis/bitcoin-outlook-is-50k-still-out-of-reach/"
+    },
+    {
+      "id": "bitfinex",
+      "date": "2026-12-14",
+      "text": "Bitfinex's analysts wrote that they expect several months of trading between $36,000 and $52,000 and see a possible low near $39,000.",
+      "source": "https://blog.bitfinex.com/bitfinex-alpha/2027-bitcoins-road-to-recovery/"
+    },
+    {
+      "id": "fed-hike",
+      "date": "2026-12-09",
+      "text": "The Federal Reserve raised its rate by a quarter point to a range of 4.00% to 4.25%, in a unanimous vote.",
+      "source": "https://beincrypto.com/bitcoin-gold-december-fed-rate-hike/"
+    },
+    {
+      "id": "nsa",
+      "date": "2026-12-02",
+      "text": "A joint statement by the US National Security Agency and other agencies warned that advances in artificial intelligence had exposed weaknesses in widely used cryptography; it gave no evidence that bitcoin was affected, and bitcoin fell 32% in three days.",
+      "source": "https://blog.bitfinex.com/bitfinex-alpha/2027-bitcoins-road-to-recovery/"
+    }
+  ]
+}

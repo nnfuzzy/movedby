@@ -54,6 +54,46 @@ What it adds to the NVIDIA case:
 - **A case that is already over.** The same question on 2026-11-05, written afterwards and said to be: gold then fell 6.1%. It is scored with `Loss`, and Goldman's cut is the item that lowered Jev's loss most.
 - **The market's answer.** Part 9 scores the live case from the ledger, at no cost, once the close of 2026-12-10 is known.
 
+## Round two: both forecasts settled, and bitcoin on two versions of Jev
+
+Both live cases of the first round ended **flat**. Closes are Twelve Data's, read on 2026-12-17; the notebooks score them from the shipped ledgers at no cost.
+
+| case | outcome | Jev 1.14 | Decisions | Kairos |
+|---|---|---|---|---|
+| NVIDIA, close of 2026-12-03 | $150.57 against $149.30, +0.9%: flat | p(fall) 0.60 | p(fall) 0.35 | p(fall) about 0.30 |
+| gold, close of 2026-12-10 | $3,682.59 against $3,617.17, +1.8%: flat | p(flat) 0.52 | p(flat) 0.58 | p(flat) 0.10 |
+
+- On NVIDIA, Jev was the furthest from the outcome, and the two share-price falls it leaned on are what raised its loss.
+- On gold, Jev and Decisions put about half on flat; Kairos had put most on a fall. Gold was flat on that day only: the close a day earlier was about 6% above the tape.
+- Two cases score a forecast. They do not rank the judges.
+
+On 2026-12-16 TypeSafe released Jev 1.16. The NVIDIA case was asked again on `jev-1.16.0`, the same 177 requests (the answers are in `tutorial/nvidia.jev-1.16.ledger.jsonl`):
+
+| | jev-1.14.0 (2026-11-26) | jev-1.16.0 (2026-12-17) |
+|---|---|---|
+| no fact to every fact, p(fall) | 0.06 to 0.60 | 0.20 to 0.64 |
+| order floor, noise line | 0.103, 0.108 | 0.073, 0.064 |
+| named | the two share-price falls, the resignation unsettled | the resignation, the tape, the rate bets, the Senate hearing |
+| the tape | -0.07 | +0.11 |
+
+The forecast barely moved and the explanation did: a reading belongs to the version that gave it, and the ledger keeps the two apart. One case, one run each: it does not say which version reads better.
+
+`tutorial/bitcoin.ipynb` (with `tutorial/bitcoin.py`) is the fresh case, taken on 2026-12-17: bitcoin had lost a quarter of its price in three weeks. The question is the close of 2026-12-23 against $44,038.03, with a band of 5%. Four judges read the same bytes (577 calls, none failed, in `tutorial/bitcoin.ledger.jsonl`):
+
+| judge | fall | flat | rise |
+|---|---|---|---|
+| Jev 1.16 | 0.59 | 0.34 | 0.07 |
+| Jev 1.14 | 0.32 | 0.59 | 0.09 |
+| Decisions | 0.12 | 0.88 | 0.00 |
+| Kairos | 0.34 | 0.36 | 0.30 |
+
+- The two versions of Jev disagree on the same bytes. Both name the ETF outflows and the liquidations; the tape pushes 1.16 toward a fall (+0.10) and holds 1.14 back from one (-0.17), as on NVIDIA.
+- Kairos reads flat: no fact moves it past its line.
+- The last part of the notebook waits for the close of 2026-12-23.
+
+    uv run python tutorial/bitcoin.py                 # every judge from the ledger: nothing asked
+    movedby desk tutorial/bitcoin-jev.json            # the case on jev-1.16.0, in the window
+
 ## Said versus did
 
 `tutorial/said_did.py` asks a judge one side question per fact (does this item make the answer more likely, less likely, or neither), ten times on the full state, and holds what it says against what the fact did. It reads the shipped ledgers with no key:
