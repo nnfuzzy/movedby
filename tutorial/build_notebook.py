@@ -35,7 +35,7 @@ Nov 23, the stock rose 31.5% that day and gave back 9.5% over the next two. As o
 
 **How this notebook runs.** Every answer the real judges gave is in `nvidia.ledger.jsonl`. Nothing here
 calls a provider or needs a key. One sitting: parts 1 to 6, then the stop and five sparring questions.
-Part 7 waits for the market's answer on Dec 3.
+Part 7 scores the forecast: NVDA closed at $150.57 on Dec 3, within 3% of $149.30.
 """)
 code("""
 %matplotlib inline
@@ -246,7 +246,7 @@ md("""
 forecast worse. Changing the target changes no request, so this costs nothing.
 """)
 code("""
-OUTCOME = None   # after 2026-12-03: 1 if NVDA closed more than 3% below $149.30, else 0
+OUTCOME = 0   # NVDA closed at $150.57 on 2026-12-03, 0.9% above $149.30: within 3%, so not a fall
 if OUTCOME is not None:
     from movedby.target import Loss
     scored = nvidia.run(TypeSafe(), target=Loss(nvidia.TARGET, OUTCOME)).value

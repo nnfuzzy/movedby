@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Round two of the tutorial. No change to the library.
+
+- **Both forecasts of the first round are settled, both flat.** NVIDIA closed at $150.57 on 2026-12-03 (+0.9%), gold at $3,682.59 on 2026-12-10 (+1.8%). The outcomes are in the two data files (`outcome`, with where the close was read) and in the notebooks, which score them from the shipped ledgers.
+- **Jev 1.16 beside Jev 1.14.** The NVIDIA case asked again on `jev-1.16.0` (177 calls, `tutorial/nvidia.jev-1.16.ledger.jsonl`): the forecast is nearly the same (0.60 and 0.64) and the named facts are not.
+- **A fresh case: bitcoin.** `tutorial/bitcoin.ipynb` and `tutorial/bitcoin.py`, taken on 2026-12-17 for the close of 2026-12-23, read by Jev 1.16, Jev 1.14, Decisions and Kairos (577 calls, `tutorial/bitcoin.ledger.jsonl`); `tutorial/bitcoin-jev.json` is the case file on `jev-1.16.0`.
+- The default model of `TypeSafe()` is still `jev-1.14.0`: the shipped ledgers of the first round were asked on it.
+
 ## 0.2.1 (2026-12-09)
 
 The front page. The README opens with "movedby for the impatient": `pip install movedby`, `movedby demo`, and the output a reader will see. It has a third of its length (2,339 words, from 7,182), and both windows are pictured near the top. What left it is in `docs/`, word for word.

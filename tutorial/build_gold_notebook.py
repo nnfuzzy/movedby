@@ -38,7 +38,7 @@ itself? We explain **p(rise)**, the rally.
 **How this notebook runs.** Every answer the judges gave is in `gold.ledger.jsonl`. Nothing here calls a
 provider or needs a key. Jev and Decisions were asked on Friday 4 December, two days after the case was
 taken: 550 calls, none failed, about 2.3 US cents. Kairos was asked on Sunday 6 December: 62 calls,
-none failed, no price known. Part 9 waits for the close of 10 December.
+none failed, no price known. Part 9 scores the live case: gold closed at $3,682.59 on 10 December, within 3%.
 
 Everything said about a judge below is about **this case, asked on that day, with the floors printed
 beside it.** It is one case and no rate.
@@ -525,12 +525,13 @@ against news pages and one dealer's weekly review, not against the banks' own no
 md("""
 ## 9 · Thursday, 10 December: the market's answer
 
-The Fed decides on Wednesday the 9th. Once Thursday's close is known, write it into `OUTCOME` below
-(`"fall"`, `"flat"` or `"rise"`, against $3,617.17 and the 3% lines at $3,508.66 and $3,725.69) and run
-the cell: the same answers from the ledger, scored, at no cost.
+The Fed raised its rate on Wednesday the 9th. Gold closed at $3,682.59 on Thursday, 1.8% above the
+$3,617.17 of the tape (Twelve Data, read on 2026-12-17): flat, between the 3% lines at
+$3,508.66 and $3,725.69. `OUTCOME` below holds it. Run the cell: the same answers from the ledger, scored, at
+no cost.
 """)
 code("""
-OUTCOME = None   # "fall", "flat" or "rise" once gold's close of 2026-12-10 is known
+OUTCOME = "flat"   # gold closed at $3,682.59 on 2026-12-10, 1.8% above $3,617.17
 
 if OUTCOME is None:
     print("Not known yet: gold's close of 2026-12-10.")

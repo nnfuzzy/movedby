@@ -65,5 +65,12 @@
       "text": "Jensen Huang resigned as Nvidia's president, CEO and board member; CFO Colette Kress became interim CEO.",
       "source": "https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000082/nvidiaannouncesceotransiti.htm"
     }
-  ]
+  ],
+  "outcome": {
+    "date": "2026-12-03",
+    "close": 150.57,
+    "change_pct": 0.9,
+    "direction": "flat",
+    "source": "Twelve Data's daily close, read on 2026-12-17"
+  }
 }
